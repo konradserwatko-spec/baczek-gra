@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3a2614">
+    <title>Bączek – ekran TV</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+            background: #3a2614; color: #1c1917;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            user-select: none; -webkit-user-select: none;
+        }
+        #stage { position: fixed; inset: 0; z-index: 1; }
+        #stage canvas { display: block; }
+
+        .glass {
+            background: rgba(255, 250, 242, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 14px 40px rgba(30, 15, 5, 0.35);
+        }
+
+        /* Panel boczny */
+        #sidebar {
+            position: fixed; z-index: 10; top: 2.2vh; right: 1.6vw; bottom: 2.2vh;
+            width: clamp(300px, 31vw, 520px);
+            border-radius: 22px; padding: 1.6vh 1.4vw;
+            display: flex; flex-direction: column; gap: 1.3vh; overflow: hidden;
+        }
+        body.portrait #sidebar {
+            top: auto; left: 2vw; right: 2vw; bottom: 1.5vh; width: auto; height: 46vh;
+        }
+        .brand { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .brand h1 { margin: 0; font-size: clamp(18px, 1.7vw, 30px); font-weight: 900; color: #7f1d1d; letter-spacing: 0.04em; }
+        .conn { font-size: clamp(11px, 0.85vw, 15px); font-weight: 800; color: #57534e; white-space: nowrap; }
+        .conn.ok { color: #15803d; }
+        .conn.bad { color: #b45309; }
+
+        .join { display: flex; gap: 1vw; align-items: center; }
+        .join .qr {
+            background: #fff; border-radius: 12px; padding: 6px; flex-shrink: 0;
+            width: clamp(110px, 10.5vw, 200px); height: clamp(110px, 10.5vw, 200px);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .join .qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+        .join .info { min-width: 0; }
+        .label { font-size: clamp(10px, 0.75vw, 14px); font-weight: 900; text-transform: uppercase; letter-spacing: 0.12em; color: #78716c; }
+        .code { font-size: clamp(34px, 3.6vw, 68px); font-weight: 900; letter-spacing: 0.14em; color: #111; line-height: 1.05; }
+        .url { font-size: clamp(10px, 0.72vw, 13px); font-weight: 700; color: #57534e; word-break: break-all; margin-top: 4px; }
+
+        .pot {
+            display: flex; align-items: center; justify-content: space-between;
+            background: #fff7e6; border: 2px solid #f59e0b; border-radius: 16px; padding: 1vh 1vw;
+        }
+        .pot .val { font-size: clamp(26px, 2.6vw, 48px); font-weight: 900; color: #7f1d1d; }
+        .pot .chip { width: clamp(18px, 1.6vw, 30px); height: clamp(18px, 1.6vw, 30px); border-radius: 50%; background: #fbbf24; border: 3px solid #b45309; display: inline-block; margin-right: 8px; vertical-align: middle; }
+
+        #players { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 0.7vh; }
+        .pl {
+            display: flex; align-items: center; gap: 10px; padding: 0.7vh 0.8vw; border-radius: 14px;
+            background: rgba(255, 255, 255, 0.8); border: 2px solid transparent;
+            font-size: clamp(14px, 1.15vw, 22px); font-weight: 800;
+        }
+        .pl.current { border-color: #991b1b; background: #fff; box-shadow: 0 4px 14px rgba(127, 29, 29, 0.25); }
+        .pl.out { opacity: 0.45; text-decoration: line-through; }
+        .pl.offline .name::after { content: ' 📵'; }
+        .pl .dot { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; }
+        .pl .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pl .score { font-weight: 900; color: #44403c; }
+        .pl .turn { font-size: 0.75em; font-weight: 900; color: #fff; background: #991b1b; border-radius: 8px; padding: 2px 8px; }
+        .empty { font-size: clamp(13px, 1vw, 18px); font-weight: 700; color: #78716c; padding: 1vh 0.4vw; line-height: 1.4; }
+
+        .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8vh 0.6vw; }
+        .btn {
+            font: inherit; font-size: clamp(12px, 0.95vw, 18px); font-weight: 900; border: 0; cursor: pointer;
+            padding: 1.1vh 0.8vw; border-radius: 14px; background: #e7e5e4; color: #1c1917;
+            outline: none; transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .btn.primary { background: linear-gradient(#b91c1c, #7f1d1d); color: #fff; }
+        .btn.amber { background: #f59e0b; color: #1c1917; }
+        .btn:focus, .btn:focus-visible { box-shadow: 0 0 0 4px #fbbf24, 0 0 0 7px #7f1d1d; transform: scale(1.03); }
+        .btn:disabled { opacity: 0.4; }
+
+        /* Napisy na scenie */
+        #status {
+            position: fixed; z-index: 10; top: 2.2vh; left: 1.6vw;
+            max-width: calc(100vw - clamp(300px, 31vw, 520px) - 5vw);
+            border-radius: 999px; padding: 1vh 1.6vw;
+            font-size: clamp(16px, 1.5vw, 28px); font-weight: 900;
+        }
+        body.portrait #status { right: 2vw; max-width: none; text-align: center; }
+        #splash {
+            position: fixed; z-index: 12; left: 0; top: 0; bottom: 0;
+            right: calc(clamp(300px, 31vw, 520px) + 1.6vw);
+            display: none; align-items: center; justify-content: center; pointer-events: none;
+        }
+        body.portrait #splash { right: 0; bottom: 48vh; }
+        #splash .box { border-radius: 28px; padding: 2.4vh 3vw; text-align: center; animation: pop 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+        #splash .small { font-size: clamp(14px, 1.3vw, 24px); font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #991b1b; }
+        #splash .big { font-size: clamp(36px, 4.4vw, 84px); font-weight: 900; color: #111; line-height: 1.1; }
+        #splash .msg { font-size: clamp(16px, 1.5vw, 28px); font-weight: 800; color: #44403c; margin-top: 0.6vh; }
+        @keyframes pop { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        .overlay {
+            position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center;
+            background: rgba(20, 10, 4, 0.72);
+        }
+        .overlay.show { display: flex; }
+        .overlay .card { border-radius: 28px; padding: 4vh 4vw; text-align: center; max-width: 80vw; }
+        .overlay h2 { margin: 0 0 1vh; font-size: clamp(28px, 3.4vw, 64px); font-weight: 900; }
+        .overlay p { margin: 0 0 2.4vh; font-size: clamp(14px, 1.3vw, 24px); font-weight: 700; color: #44403c; line-height: 1.45; }
+        .overlay .btn { font-size: clamp(16px, 1.5vw, 28px); padding: 1.6vh 2.4vw; }
+    </style>
+</head>
+<body>
+    <div id="stage"></div>
+
+    <div id="status" class="glass">Uruchamianie…</div>
+
+    <aside id="sidebar" class="glass">
+        <div class="brand">
+            <h1>🎲 BĄCZEK</h1>
+            <span id="conn" class="conn">łączenie…</span>
+        </div>
+        <div class="join">
+            <div class="qr" id="qr"><span class="label">…</span></div>
+            <div class="info">
+                <div class="label">Kod pokoju</div>
+                <div class="code" id="room-code">····</div>
+                <div class="label" style="margin-top:6px">Zeskanuj telefonem</div>
+                <div class="url" id="pad-url"></div>
+            </div>
+        </div>
+        <div class="pot">
+            <div><span class="chip"></span><span class="label">Pula</span></div>
+            <div class="val" id="pot">0</div>
+        </div>
+        <div id="players"></div>
+        <div class="btns">
+            <button class="btn primary" id="btn-start" data-nav>Start gry</button>
+            <button class="btn amber" id="btn-spin" data-nav>Zakręć (OK)</button>
+            <button class="btn" id="btn-faces" data-nav>Ścianki: Klasyk</button>
+            <button class="btn" id="btn-skip" data-nav>Pomiń gracza</button>
+            <button class="btn" id="btn-sound" data-nav>Dźwięk: wł.</button>
+            <button class="btn" id="btn-full" data-nav>Pełny ekran</button>
+        </div>
+    </aside>
+
+    <div id="splash"><div class="box glass"><div class="small" id="splash-small"></div><div class="big" id="splash-big"></div><div class="msg" id="splash-msg"></div></div></div>
+
+    <div class="overlay show" id="ov-start">
+        <div class="card glass">
+            <h2>🎲 Bączek na TV</h2>
+            <p>Telewizor to stół, a telefony to piloty.<br>Każdy gracz skanuje kod QR swoim telefonem, wpisuje imię i kręci bączkiem palcem.</p>
+            <button class="btn primary" id="btn-begin" data-nav>Zaczynamy (OK)</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="ov-winner">
+        <div class="card glass">
+            <div style="font-size:clamp(48px,6vw,110px)">🏆</div>
+            <h2 id="winner-name">Gracz</h2>
+            <p id="winner-text">wygrywa!</p>
+            <button class="btn primary" id="btn-winner-new" data-nav>Nowa gra (OK)</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="ov-confirm">
+        <div class="card glass">
+            <h2>Nowa gra?</h2>
+            <p>Żetony i pula zostaną wyzerowane. Gracze zostają w pokoju.</p>
+            <div style="display:flex;gap:1.5vw;justify-content:center">
+                <button class="btn" id="btn-confirm-no" data-nav>Anuluj</button>
+                <button class="btn primary" id="btn-confirm-yes" data-nav>Tak, nowa gra</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        'use strict';
+
+        // ==========================================
+        // 1. STAŁE I STAN GRY
+        // ==========================================
+        const STAKE = 2;
+        const ANTE = 1;
+        const INITIAL_TOKENS = 10;
+        const MAX_PLAYERS = 8;
+        const PEER_PREFIX = 'baczek-gra-';
+        const CODE_ALPHABET = 'ABCDEFGHJKLMNPRSTUWXYZ';
+        const STORAGE_KEY = 'baczek_tv_v1';
+        const PLAYER_COLORS = ['#dc2626', '#2563eb', '#16a34a', '#d97706', '#9333ea', '#0891b2', '#db2777', '#65a30d'];
+        const FACE_COLORS = ['#fdfcf8', '#fde68a', '#fecaca', '#bbf7d0', '#bfdbfe', '#e9d5ff'];
+        const FACE_FONT = 'Inter, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", Arial, sans-serif';
+        const PING_TIMEOUT_MS = 16000;
+
+        const CLASSIC_FACES = [
+            { code: 'BS', action: 'take_stake', name: 'Bierze Stawkę' },
+            { code: 'BP', action: 'take_half', name: 'Bierze Połowę' },
+            { code: 'BW', action: 'take_all', name: 'Bierze Wszystko' },
+            { code: 'DS', action: 'put_stake', name: 'Dokłada Stawkę' },
+            { code: 'PS', action: 'put_half_stake', name: 'Pół Stawki' },
+            { code: 'WS', action: 'all_put', name: 'Wszyscy Stawiają' }
+        ];
+        const PARTY_FACES = [['PRAWDA', 0, 0], ['WYZWANIE', 0, 2], ['TOAST', 0, 1], ['LEWY', 0, 4], ['IMMUNITET', 0, 3], ['WSZYSCY', 0, 5]]
+            .map(([code, points, color]) => ({ code, points, color }));
+
+        // Własne ścianki: te same co w zwykłej wersji gry (jeśli zapisane w tej przeglądarce)
+        function loadCustomFaces() {
+            try {
+                const s = JSON.parse(localStorage.getItem('baczek_v2') || 'null');
+                if (s && Array.isArray(s.customFaces) && s.customFaces.length === 6) {
+                    return s.customFaces.map((f, i) => ({
+                        code: String((f && f.code) || `OPCJA ${i + 1}`).slice(0, 12),
+                        points: Number(f && f.points) || 0,
+                        color: Math.max(0, Math.min(5, Number(f && f.color) || 0))
+                    }));
+                }
+            } catch (e) {}
+            return PARTY_FACES;
+        }
+        const customFaces = loadCustomFaces();
+
+        const game = {
+            phase: 'lobby',      // 'lobby' | 'playing' | 'over'
+            mode: 'classic',     // 'classic' | 'custom'
+            players: [],         // { pid, name, color, tokens, points, online }
+            current: null,       // pid gracza, który kręci
+            pot: 0,
+            last: null,          // { name, code, msg }
+            winner: null,
+            sound: true
+        };
+
+        const conns = new Map();     // pid -> DataConnection
+        const lastSeen = new Map();  // pid -> czas ostatniej wiadomości
+
+        function saveGame() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    phase: game.phase, mode: game.mode, current: game.current, pot: game.pot,
+                    last: game.last, winner: game.winner, sound: game.sound,
+                    players: game.players.map((p) => ({ pid: p.pid, name: p.name, color: p.color, tokens: p.tokens, points: p.points }))
+                }));
+            } catch (e) {}
+        }
+
+        function loadGame() {
+            try {
+                const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+                if (!s) return;
+                if (['lobby', 'playing', 'over'].includes(s.phase)) game.phase = s.phase;
+                if (s.mode === 'custom') game.mode = 'custom';
+                game.pot = Math.max(0, Number(s.pot) || 0);
+                game.sound = s.sound !== false;
+                game.last = s.last && typeof s.last === 'object' ? { name: String(s.last.name || ''), code: String(s.last.code || ''), msg: String(s.last.msg || '') } : null;
+                game.winner = typeof s.winner === 'string' ? s.winner : null;
+                if (Array.isArray(s.players)) {
+                    game.players = s.players.slice(0, MAX_PLAYERS).map((p, i) => ({
+                        pid: String(p.pid || `p${i}`), name: String(p.name || `Gracz ${i + 1}`).slice(0, 16),
+                        color: PLAYER_COLORS.includes(p.color) ? p.color : PLAYER_COLORS[i % PLAYER_COLORS.length],
+                        tokens: Math.max(0, Number(p.tokens) || 0), points: Number(p.points) || 0, online: false
+                    }));
+                }
+                game.current = game.players.some((p) => p.pid === s.current) ? s.current : null;
+            } catch (e) {}
+        }
+
+        function getActiveFaces() { return game.mode === 'classic' ? CLASSIC_FACES : customFaces; }
+        function faceColor(i) { return game.mode === 'classic' ? FACE_COLORS[0] : (FACE_COLORS[customFaces[i].color] || FACE_COLORS[0]); }
+        const $ = (id) => document.getElementById(id);
+        function vp() {
+            return { width: Math.max(320, window.innerWidth || 1280), height: Math.max(240, window.innerHeight || 720) };
+        }
+
+        // ==========================================
+        // 2. DŹWIĘK
+        // ==========================================
+        const audio = {
+            ctx: null, noise: null, src: null, filter: null, gain: null, running: false,
+            ensure() {
+                if (!this.ctx) {
+                    const C = window.AudioContext || window.webkitAudioContext;
+                    if (C) { try { this.ctx = new C(); } catch (e) {} }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            },
+            startSpin() {
+                if (!game.sound) return;
+                this.ensure();
+                if (!this.ctx) return;
+                this.stopSpin();
+                const now = this.ctx.currentTime;
+                if (!this.noise) {
+                    const len = this.ctx.sampleRate * 2;
+                    this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+                    const d = this.noise.getChannelData(0);
+                    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+                }
+                const src = this.ctx.createBufferSource();
+                src.buffer = this.noise; src.loop = true;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass'; filter.frequency.setValueAtTime(300, now); filter.Q.setValueAtTime(4.2, now);
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.01, now); gain.gain.linearRampToValueAtTime(0.18, now + 0.08);
+                src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+                src.start(now);
+                Object.assign(this, { src, filter, gain, running: true });
+            },
+            updateSpin(speed, wobble) {
+                if (!this.running || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const norm = Math.min(1, speed / 36);
+                this.filter.frequency.setTargetAtTime(135 + norm * 360 + Math.sin(now * 26) * wobble * 80, now, 0.04);
+                this.gain.gain.setTargetAtTime(Math.max(0.005, norm * 0.22), now, 0.04);
+            },
+            stopSpin() {
+                [this.src, this.filter, this.gain].forEach((n, i) => { if (n) { try { if (i === 0) n.stop(); n.disconnect(); } catch (e) {} } });
+                this.src = this.filter = this.gain = null; this.running = false;
+            },
+            clack(intensity = 0.7) {
+                if (!game.sound) return;
+                this.ensure();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(195 + Math.random() * 45, now);
+                osc.frequency.exponentialRampToValueAtTime(65, now + 0.09);
+                gain.gain.setValueAtTime(Math.min(0.45, Math.max(0.08, intensity * 0.4)), now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(now); osc.stop(now + 0.12);
+            },
+            chime() {
+                if (!game.sound) return;
+                this.ensure();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                [660, 880].forEach((f, i) => {
+                    const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+                    o.type = 'sine'; o.frequency.setValueAtTime(f, now + i * 0.09);
+                    g.gain.setValueAtTime(0.0001, now + i * 0.09);
+                    g.gain.exponentialRampToValueAtTime(0.16, now + i * 0.09 + 0.02);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.3);
+                    o.connect(g); g.connect(this.ctx.destination);
+                    o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.32);
+                });
+            }
+        };
+
+        // ==========================================
+        // 3. SILNIK 3D (jak w wersji na telefon)
+        // ==========================================
+        const stage = $('stage');
+        let useWebGL = false;
+        let scene, camera, renderer, topPivot, blurMesh;
+        let facePanels = [], faceMaterials = [];
+        let fallbackCanvas = null, fallbackCtx = null;
+        const textureCache = new Map();
+
+        const TIP_HEIGHT = 0.62, BODY_HEIGHT = 1.68, HANDLE_HEIGHT = 1.78;
+        const TOTAL_HEIGHT = TIP_HEIGHT + BODY_HEIGHT + HANDLE_HEIGHT;
+        const BODY_RADIUS = 1.15;
+        const APOTHEM = BODY_RADIUS * Math.cos(Math.PI / 6);
+        const FALL_DURATION = 0.6;
+        const REST_STEP = Math.PI / 3;
+        const HALF_FOV_TAN = Math.tan(20 * Math.PI / 180);
+
+        const sim = {
+            phase: 'lying', spinAngle: -2 * Math.PI / 3, angularVelocity: 0, absSpeed: 0,
+            tiltAngle: Math.PI / 2, precessionAngle: 0, precessionRate: 0, viewYaw: 0,
+            posX: -2.0, posZ: 0, spiralPhase: 0, spiralRadius: 0, fallThreshold: 4.2,
+            targetFaceIndex: 0, fallProgress: 0, startFallTilt: 0, startFallSpin: 0, targetRestSpin: 0,
+            clackedOnce: false, spinnerPid: null
+        };
+
+        const camCur = { pos: { x: 0, y: 8, z: 9 }, look: { x: 0, y: 1, z: 0 } };
+        const camTgt = { pos: { x: 0, y: 8, z: 9 }, look: { x: 0, y: 1, z: 0 } };
+
+        function wrapPi(a) {
+            a = a % (Math.PI * 2);
+            if (a > Math.PI) a -= Math.PI * 2;
+            if (a < -Math.PI) a += Math.PI * 2;
+            return a;
+        }
+        function faceIndexForRestSpin(spin) {
+            const k = Math.round(-2 - spin / REST_STEP);
+            return ((k % 6) + 6) % 6;
+        }
+
+        function fitFont(ctx, text, maxWidth, maxSize) {
+            ctx.font = `900 100px ${FACE_FONT}`;
+            const w = ctx.measureText(text).width || 1;
+            return Math.max(40, Math.min(maxSize, Math.floor(100 * maxWidth / w)));
+        }
+
+        function createFaceTexture(label, vs, bg) {
+            const key = `${label}|${vs}|${bg}`;
+            if (textureCache.has(key)) return textureCache.get(key);
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            let fill = bg, stroke = '#18181b', ink = '#111113', lw = 18;
+            if (vs === 'winner') { stroke = '#d97706'; lw = 26; }
+            else if (vs === 'dimmed') { fill = '#b8bcc2'; stroke = '#686d76'; ink = '#5c6066'; lw = 16; }
+            ctx.fillStyle = fill; ctx.fillRect(0, 0, 512, 512);
+            ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.strokeRect(14, 14, 484, 484);
+            const t = String(label || '').trim().toUpperCase();
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = ink;
+            ctx.font = `900 ${fitFont(ctx, t, 430, 230)}px ${FACE_FONT}`;
+            ctx.fillText(t, 256, 266);
+            const tex = new THREE.CanvasTexture(c);
+            tex.anisotropy = 4;
+            if (textureCache.size > 80) { textureCache.forEach((x) => x.dispose()); textureCache.clear(); }
+            textureCache.set(key, tex);
+            return tex;
+        }
+
+        function createBlurTexture() {
+            const c = document.createElement('canvas');
+            c.width = 16; c.height = 256;
+            const ctx = c.getContext('2d');
+            const g = ctx.createLinearGradient(0, 0, 0, 256);
+            [[0, '#8f1016'], [0.05, '#c9a9a2'], [0.12, '#e8e1d6'], [0.36, '#d7d0c6'], [0.5, '#a8a199'],
+             [0.64, '#d7d0c6'], [0.88, '#e8e1d6'], [0.95, '#c9a9a2'], [1, '#8f1016']].forEach(([o, col]) => g.addColorStop(o, col));
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 16, 256);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createTableTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#a47e3e'; ctx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 12000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(65,42,14,0.13)' : 'rgba(240,205,130,0.11)';
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+            }
+            ctx.strokeStyle = 'rgba(70,45,15,0.09)'; ctx.lineWidth = 2;
+            for (let y = 0; y < 512; y += 16) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(170, y + 7, 340, y - 7, 512, y); ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(5, 5);
+            return tex;
+        }
+
+        function init3D() {
+            if (typeof THREE === 'undefined') return false;
+            try {
+                const size = vp();
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x523920);
+                scene.fog = new THREE.FogExp2(0x3a2614, 0.02);
+                camera = new THREE.PerspectiveCamera(40, size.width / size.height, 0.1, 140);
+                renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' });
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+                renderer.setSize(size.width, size.height);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                stage.innerHTML = '';
+                stage.appendChild(renderer.domElement);
+
+                scene.add(new THREE.AmbientLight(0xfff4e4, 0.72));
+                const dir = new THREE.DirectionalLight(0xfff8eb, 1.15);
+                dir.position.set(4, 12, 6);
+                dir.castShadow = true;
+                dir.shadow.mapSize.width = dir.shadow.mapSize.height = 1024;
+                Object.assign(dir.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7 });
+                scene.add(dir);
+                const rim = new THREE.DirectionalLight(0xffb870, 0.4);
+                rim.position.set(-5, 5, -5);
+                scene.add(rim);
+
+                const table = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({ map: createTableTexture(), roughness: 0.8 }));
+                table.rotation.x = -Math.PI / 2;
+                table.receiveShadow = true;
+                scene.add(table);
+
+                const red = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.3, metalness: 0.08 });
+                const hex = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.32, metalness: 0.06, flatShading: true });
+                topPivot = new THREE.Group();
+                scene.add(topPivot);
+
+                const tip = new THREE.Mesh(new THREE.LatheGeometry([
+                    new THREE.Vector2(0, 0), new THREE.Vector2(0.16, 0.14), new THREE.Vector2(0.32, 0.35), new THREE.Vector2(0.98, TIP_HEIGHT)
+                ], 32), red);
+                tip.castShadow = true;
+                topPivot.add(tip);
+
+                const core = new THREE.Mesh(new THREE.CylinderGeometry(BODY_RADIUS, BODY_RADIUS, BODY_HEIGHT * 1.02, 6, 1, false), hex);
+                core.position.y = TIP_HEIGHT + BODY_HEIGHT / 2;
+                core.castShadow = true;
+                topPivot.add(core);
+
+                const panelGeo = new THREE.PlaneGeometry(BODY_RADIUS * 0.9, BODY_HEIGHT * 0.91);
+                facePanels = []; faceMaterials = [];
+                for (let i = 0; i < 6; i++) {
+                    const a = (i * Math.PI) / 3 + Math.PI / 6;
+                    const mat = new THREE.MeshStandardMaterial({ roughness: 0.4 });
+                    faceMaterials.push(mat);
+                    const p = new THREE.Mesh(panelGeo, mat);
+                    p.position.set(Math.sin(a) * (APOTHEM + 0.008), TIP_HEIGHT + BODY_HEIGHT / 2, Math.cos(a) * (APOTHEM + 0.008));
+                    p.rotation.y = a;
+                    topPivot.add(p);
+                    facePanels.push({ mesh: p, index: i });
+                }
+
+                blurMesh = new THREE.Mesh(
+                    new THREE.CylinderGeometry(BODY_RADIUS * 1.005, BODY_RADIUS * 1.005, BODY_HEIGHT, 36, 1, true),
+                    new THREE.MeshStandardMaterial({ map: createBlurTexture(), transparent: true, opacity: 0, depthWrite: false, roughness: 0.45 })
+                );
+                blurMesh.position.y = TIP_HEIGHT + BODY_HEIGHT / 2;
+                blurMesh.visible = false;
+                topPivot.add(blurMesh);
+
+                const handle = new THREE.Mesh(new THREE.LatheGeometry([
+                    new THREE.Vector2(0.98, 0), new THREE.Vector2(0.85, 0.25), new THREE.Vector2(0.52, 0.48), new THREE.Vector2(0.24, 0.72),
+                    new THREE.Vector2(0.18, 1.25), new THREE.Vector2(0.21, 1.58), new THREE.Vector2(0.13, 1.72), new THREE.Vector2(0, HANDLE_HEIGHT)
+                ], 32), red);
+                handle.position.y = TIP_HEIGHT + BODY_HEIGHT;
+                handle.castShadow = true;
+                topPivot.add(handle);
+                return true;
+            } catch (err) {
+                console.warn('WebGL niedostępny:', err);
+                return false;
+            }
+        }
+
+        function init2D() {
+            const size = vp();
+            fallbackCanvas = document.createElement('canvas');
+            fallbackCanvas.width = size.width; fallbackCanvas.height = size.height;
+            stage.innerHTML = '';
+            stage.appendChild(fallbackCanvas);
+            fallbackCtx = fallbackCanvas.getContext('2d');
+        }
+
+        function render2D() {
+            if (!fallbackCtx) return;
+            const w = fallbackCanvas.width, h = fallbackCanvas.height, ctx = fallbackCtx;
+            ctx.fillStyle = '#9c7838'; ctx.fillRect(0, 0, w, h);
+            const spinning = sim.phase !== 'lying';
+            const cx = (freeArea.l + (w - freeArea.r)) / 2 + (spinning ? sim.posX * 45 : 0);
+            const cy = (freeArea.t + (h - freeArea.b)) / 2 + (spinning ? sim.posZ * 45 : 0);
+            const s = Math.min(w - freeArea.l - freeArea.r, h - freeArea.t - freeArea.b) * 0.25;
+            ctx.save(); ctx.translate(cx, cy);
+            if (!spinning) {
+                const idx = sim.targetFaceIndex, face = getActiveFaces()[idx];
+                ctx.fillStyle = faceColor(idx); ctx.strokeStyle = '#d97706'; ctx.lineWidth = 6;
+                ctx.fillRect(-s * 0.7, -s * 0.8, s * 1.4, s * 1.6); ctx.strokeRect(-s * 0.7, -s * 0.8, s * 1.4, s * 1.6);
+                const t = String(face.code).toUpperCase();
+                ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.font = `900 ${fitFont(ctx, t, s * 1.2, s * 0.7)}px ${FACE_FONT}`;
+                ctx.fillText(t, 0, 0);
+            } else {
+                ctx.rotate(-sim.spinAngle);
+                ctx.fillStyle = '#8f1016'; ctx.beginPath(); ctx.arc(0, 0, s * 0.85, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#f8f5ee'; ctx.beginPath();
+                for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * s * 0.75, Math.sin(a) * s * 0.75); }
+                ctx.closePath(); ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function refreshTextures(winner = null) {
+            if (!useWebGL) return;
+            const faces = getActiveFaces();
+            for (let i = 0; i < 6; i++) {
+                const vs = winner === null ? 'normal' : (i === winner ? 'winner' : 'dimmed');
+                faceMaterials[i].map = createFaceTexture(faces[i].code, vs, faceColor(i));
+                faceMaterials[i].needsUpdate = true;
+            }
+        }
+
+        // Wolne miejsce na stół (bez panelu bocznego i napisu u góry)
+        const freeArea = { l: 0, t: 0, r: 0, b: 0 };
+        function refreshFreeArea() {
+            const size = vp();
+            const portrait = size.width < size.height * 0.95;
+            document.body.classList.toggle('portrait', portrait);
+            const sb = $('sidebar').getBoundingClientRect();
+            const st = $('status').getBoundingClientRect();
+            const next = portrait
+                ? { l: 0, t: st.bottom + 8, r: 0, b: size.height - sb.top + 8 }
+                : { l: 0, t: st.bottom + 8, r: size.width - sb.left + 12, b: 12 };
+            if (['l', 't', 'r', 'b'].some((k) => Math.abs(next[k] - freeArea[k]) > 1)) {
+                Object.assign(freeArea, next);
+                if (camera) {
+                    const sx = ((freeArea.l + (size.width - freeArea.r)) / 2) - size.width / 2;
+                    const sy = ((freeArea.t + (size.height - freeArea.b)) / 2) - size.height / 2;
+                    camera.setViewOffset(size.width, size.height, -sx, -sy, size.width, size.height);
+                    camera.updateProjectionMatrix();
+                }
+            }
+        }
+
+        function onResize() {
+            const size = vp();
+            if (fallbackCanvas) { fallbackCanvas.width = size.width; fallbackCanvas.height = size.height; }
+            if (camera && renderer) { camera.aspect = size.width / size.height; renderer.setSize(size.width, size.height); }
+            freeArea.l = freeArea.t = freeArea.r = freeArea.b = -99;
+            refreshFreeArea();
+        }
+
+        function fitDistance(halfH, halfW) {
+            const size = vp();
+            const aspect = size.width / size.height;
+            const fv = Math.max(0.3, (size.height - freeArea.t - freeArea.b) / size.height);
+            const fh = Math.max(0.3, (size.width - freeArea.l - freeArea.r) / size.width);
+            return Math.max(halfH / (HALF_FOV_TAN * fv), halfW / (HALF_FOV_TAN * aspect * fh));
+        }
+
+        function updateCameraTarget() {
+            const dx = Math.cos(sim.viewYaw), dz = -Math.sin(sim.viewYaw);
+            let lx, lz, ly, dist, pitch;
+            if (sim.phase === 'lying') {
+                lx = sim.posX + dx * TOTAL_HEIGHT * 0.5; lz = sim.posZ + dz * TOTAL_HEIGHT * 0.5; ly = 0.9;
+                dist = fitDistance(2.7, 1.55); pitch = 1.1;
+            } else {
+                lx = sim.posX * 0.45; lz = sim.posZ * 0.45; ly = 1.5;
+                dist = fitDistance(2.9, 2.4); pitch = 0.88;
+            }
+            Object.assign(camTgt.look, { x: lx, y: ly, z: lz });
+            Object.assign(camTgt.pos, { x: lx - dx * dist * Math.cos(pitch), y: ly + dist * Math.sin(pitch), z: lz - dz * dist * Math.cos(pitch) });
+        }
+
+        let _q1, _q2, _q3, _ay, _az;
+        function applyTransform() {
+            if (!topPivot) return;
+            if (!_q1) { _q1 = new THREE.Quaternion(); _q2 = new THREE.Quaternion(); _q3 = new THREE.Quaternion(); _ay = new THREE.Vector3(0, 1, 0); _az = new THREE.Vector3(0, 0, 1); }
+            topPivot.position.set(sim.posX, Math.sin(sim.tiltAngle) * APOTHEM * 0.96, sim.posZ);
+            _q1.setFromAxisAngle(_ay, sim.precessionAngle);
+            _q2.setFromAxisAngle(_az, -sim.tiltAngle);
+            _q3.setFromAxisAngle(_ay, sim.spinAngle);
+            topPivot.quaternion.copy(_q1).multiply(_q2).multiply(_q3);
+            const op = Math.max(0, Math.min(0.94, (sim.absSpeed - 9) / 16));
+            blurMesh.material.opacity = op;
+            blurMesh.visible = op > 0.01 && sim.phase === 'spinning';
+        }
+
+        function detectTopFace() {
+            if (!useWebGL || !topPivot) return faceIndexForRestSpin(sim.spinAngle);
+            topPivot.updateMatrixWorld(true);
+            let best = 0, maxY = -Infinity;
+            const v = new THREE.Vector3();
+            facePanels.forEach((fp) => { fp.mesh.getWorldPosition(v); if (v.y > maxY) { maxY = v.y; best = fp.index; } });
+            return best;
+        }
+
+        // ==========================================
+        // 4. LOGIKA GRY
+        // ==========================================
+        function playerByPid(pid) { return game.players.find((p) => p.pid === pid) || null; }
+        function isOut(p) { return game.mode === 'classic' && game.phase !== 'lobby' && p.tokens <= 0; }
+        function alivePlayers() { return game.players.filter((p) => !isOut(p)); }
+        function canTakeTurn(p) { return p && !isOut(p) && p.online; }
+
+        function everyonePays(amount) {
+            let added = 0;
+            game.players.forEach((p) => { const pay = Math.min(amount, p.tokens); p.tokens -= pay; added += pay; });
+            return added;
+        }
+
+        function nextPlayerPid(fromPid) {
+            const n = game.players.length;
+            if (!n) return null;
+            let start = game.players.findIndex((p) => p.pid === fromPid);
+            for (let step = 1; step <= n; step++) {
+                const p = game.players[(start + step + n) % n];
+                if (canTakeTurn(p)) return p.pid;
+            }
+            // nikt online – zostaw bieżącego (albo pierwszego żywego)
+            const any = game.players.find((p) => !isOut(p));
+            return any ? any.pid : null;
+        }
+
+        function newGame() {
+            game.players.forEach((p) => { p.tokens = INITIAL_TOKENS; p.points = 0; });
+            game.pot = game.mode === 'classic' ? everyonePays(ANTE) : 0;
+            game.phase = 'playing';
+            game.winner = null;
+            game.last = null;
+            const first = game.players.find((p) => p.online) || game.players[0];
+            game.current = first ? first.pid : null;
+            if (game.current && !canTakeTurn(playerByPid(game.current))) game.current = nextPlayerPid(game.current);
+            hideOverlay('ov-winner');
+            saveGame();
+            render();
+            broadcastState();
+            const cur = playerByPid(game.current);
+            if (cur) { showSplash('Zaczyna', cur.name, '', 2200); sendTo(cur.pid, { t: 'yourturn' }); }
+            audio.chime();
+        }
+
+        function applyResult(faceIndex) {
+            const face = getActiveFaces()[faceIndex];
+            const code = String(face.code).toUpperCase();
+            const roller = playerByPid(sim.spinnerPid);
+
+            if (game.phase !== 'playing' || !roller) {
+                game.last = { name: '', code, msg: 'Rzut próbny' };
+                showSplash('Wypadło', code, 'Rzut próbny – gra jeszcze się nie zaczęła', 3000);
+                broadcast({ t: 'result', code, name: '', msg: 'Rzut próbny' });
+                broadcastState();
+                return;
+            }
+
+            let msg = '';
+            if (game.mode === 'classic') {
+                let pot = game.pot;
+                switch (face.action) {
+                    case 'take_stake': { const g = Math.min(STAKE, pot); pot -= g; roller.tokens += g; msg = `bierze ${g}`; break; }
+                    case 'take_half': { const g = Math.ceil(pot / 2); pot -= g; roller.tokens += g; msg = `bierze połowę (${g})`; break; }
+                    case 'take_all': { const g = pot; roller.tokens += g; pot = everyonePays(ANTE); msg = `zgarnia ${g}, wszyscy wrzucają po ${ANTE}`; break; }
+                    case 'put_stake': { const pay = Math.min(STAKE, roller.tokens); roller.tokens -= pay; pot += pay; msg = `dokłada ${pay}`; break; }
+                    case 'put_half_stake': { const half = Math.max(1, Math.floor(STAKE / 2)); const pay = Math.min(half, roller.tokens); roller.tokens -= pay; pot += pay; msg = `dokłada pół stawki (${pay})`; break; }
+                    case 'all_put': { pot += everyonePays(1); msg = 'wszyscy wrzucają po 1'; break; }
+                    default: msg = 'nic się nie dzieje';
+                }
+                if (pot === 0) {
+                    pot = everyonePays(ANTE);
+                    if (pot > 0) msg += ` · pusta pula, wszyscy po ${ANTE}`;
+                }
+                if (alivePlayers().length === 0) { roller.tokens += pot; pot = 0; }
+                game.pot = pot;
+                const alive = alivePlayers();
+                if (alive.length === 1 && game.players.length > 1) {
+                    game.winner = alive[0].name;
+                    game.phase = 'over';
+                }
+            } else {
+                const pts = Number(face.points) || 0;
+                roller.points += pts;
+                msg = pts ? `${pts > 0 ? '+' : ''}${pts} pkt` : 'wypadło';
+            }
+
+            game.last = { name: roller.name, code, msg };
+            broadcast({ t: 'result', code, name: roller.name, pid: roller.pid, msg });
+
+            if (game.phase === 'over') {
+                saveGame();
+                render();
+                broadcastState();
+                showWinner();
+                return;
+            }
+
+            game.current = nextPlayerPid(roller.pid);
+            saveGame();
+            render();
+            broadcastState();
+            showSplash(`${roller.name}: ${code}`, code, msg, 2600);
+            const nextP = playerByPid(game.current);
+            setTimeout(() => {
+                if (nextP && game.current === nextP.pid && sim.phase === 'lying' && game.phase === 'playing') {
+                    showSplash('Teraz kręci', nextP.name, '', 1800);
+                    audio.chime();
+                }
+            }, 2700);
+            if (nextP) sendTo(nextP.pid, { t: 'yourturn' });
+        }
+
+        function showWinner() {
+            const w = game.players.find((p) => p.name === game.winner);
+            $('winner-name').textContent = game.winner || '';
+            $('winner-text').textContent = w ? `wygrywa z ${w.tokens} żetonami!` : 'wygrywa!';
+            showOverlay('ov-winner', 'btn-winner-new');
+            audio.chime();
+        }
+
+        function startSpin(power, dir, pid) {
+            if (sim.phase !== 'lying') return false;
+            if (game.phase === 'playing' && pid !== game.current) return false;
+            const p = Math.max(0.22, Math.min(1, Number(power) || 0.5));
+            const sign = Number(dir) >= 0 ? 1 : -1;
+            sim.spinnerPid = game.phase === 'playing' ? game.current : null;
+            audio.ensure(); audio.clack(0.75); audio.startSpin();
+            refreshTextures(null);
+            hideSplash();
+            sim.phase = 'spinning';
+            sim.angularVelocity = (16 + p * 42) * sign;
+            sim.absSpeed = Math.abs(sim.angularVelocity);
+            sim.tiltAngle = 0.04;
+            sim.posX = 0; sim.posZ = 0;
+            sim.spinAngle += Math.random() * Math.PI * 2;
+            sim.fallThreshold = 3.8 + Math.random() * 0.8;
+            sim.spiralPhase = Math.random() * Math.PI * 2;
+            sim.spiralRadius = 0.45 + p * 0.95;
+            sim.clackedOnce = false;
+            const who = playerByPid(sim.spinnerPid);
+            setStatus(who ? `🌀 Kręci ${who.name}…` : '🌀 Rzut próbny…');
+            broadcast({ t: 'spinning', name: who ? who.name : '' });
+            render();
+            broadcastState();
+            return true;
+        }
+
+        function onStopped() {
+            const idx = detectTopFace();
+            sim.targetFaceIndex = idx;
+            sim.viewYaw = sim.precessionAngle;
+            refreshTextures(idx);
+            applyResult(idx);
+            render();
+        }
+
+        // ==========================================
+        // 5. SIEĆ (PeerJS – telefon łączy się bezpośrednio z TV)
+        // ==========================================
+        function peerOptions() {
+            const q = new URLSearchParams(location.search);
+            const opts = { debug: 1 };
+            if (q.get('peerhost')) {
+                opts.host = q.get('peerhost');
+                opts.port = Number(q.get('peerport')) || 443;
+                opts.path = q.get('peerpath') || '/';
+                opts.secure = q.get('peersecure') === '1';
+            }
+            return opts;
+        }
+
+        let peer = null;
+        let roomCode = '';
+        let codeRetries = 0;
+        let netState = 'connecting';
+
+        function randomCode() {
+            let c = '';
+            for (let i = 0; i < 4; i++) c += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+            return c;
+        }
+
+        function padUrl() {
+            const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
+            return `${base}pad.html${location.search}#${roomCode}`;
+        }
+
+        function setNet(stateName, text) {
+            netState = stateName;
+            const el = $('conn');
+            el.textContent = text;
+            el.className = 'conn ' + (stateName === 'ok' ? 'ok' : stateName === 'bad' ? 'bad' : '');
+        }
+
+        function renderJoinInfo() {
+            $('room-code').textContent = roomCode || '····';
+            const url = padUrl();
+            $('pad-url').textContent = url.replace(/^https?:\/\//, '').replace(/#.*$/, '') + '  →  kod ' + roomCode;
+            const box = $('qr');
+            box.innerHTML = '';
+            if (typeof qrcode === 'function' && roomCode) {
+                try {
+                    const qr = qrcode(0, 'M');
+                    qr.addData(url);
+                    qr.make();
+                    const img = document.createElement('img');
+                    img.alt = 'Kod QR do dołączenia';
+                    img.src = qr.createDataURL(8, 2);
+                    box.appendChild(img);
+                } catch (e) {
+                    box.textContent = 'QR niedostępny';
+                }
+            } else {
+                box.textContent = '';
+            }
+        }
+
+        function startPeer() {
+            if (typeof Peer === 'undefined') {
+                setNet('bad', 'brak biblioteki PeerJS');
+                setStatus('⚠️ Nie wczytała się biblioteka połączeń. Sprawdź internet i odśwież stronę.');
+                return;
+            }
+            if (!roomCode) {
+                roomCode = localStorage.getItem('baczek_tv_code') || randomCode();
+            }
+            setNet('connecting', 'łączenie…');
+            try { if (peer) peer.destroy(); } catch (e) {}
+            peer = new Peer(PEER_PREFIX + roomCode, peerOptions());
+
+            peer.on('open', () => {
+                codeRetries = 0;
+                try { localStorage.setItem('baczek_tv_code', roomCode); } catch (e) {}
+                setNet('ok', '🟢 pokój otwarty');
+                renderJoinInfo();
+                render();
+            });
+            peer.on('connection', (conn) => {
+                conn.on('data', (msg) => handleMessage(conn, msg));
+                conn.on('close', () => onConnClosed(conn));
+                conn.on('error', () => onConnClosed(conn));
+            });
+            peer.on('disconnected', () => {
+                setNet('bad', '🟠 ponowne łączenie…');
+                setTimeout(() => { try { if (peer && !peer.destroyed) peer.reconnect(); } catch (e) {} }, 1500);
+            });
+            peer.on('error', (err) => {
+                const type = err && err.type;
+                if (type === 'unavailable-id') {
+                    // kod zajęty (np. po odświeżeniu stary pokój jeszcze żyje) – spróbuj ponownie, potem nowy kod
+                    codeRetries++;
+                    if (codeRetries > 3) { roomCode = randomCode(); codeRetries = 0; }
+                    setNet('connecting', 'zakładam pokój…');
+                    setTimeout(startPeer, 2500);
+                } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(type)) {
+                    setNet('bad', '🟠 brak serwera, ponawiam…');
+                    setTimeout(() => { if (!peer || peer.destroyed || peer.disconnected) startPeer(); }, 4000);
+                } else if (type !== 'peer-unavailable') {
+                    console.warn('PeerJS:', type, err);
+                }
+            });
+            renderJoinInfo();
+        }
+
+        function send(conn, msg) {
+            try { if (conn && conn.open) conn.send(msg); } catch (e) {}
+        }
+        function sendTo(pid, msg) { send(conns.get(pid), msg); }
+        function broadcast(msg) { conns.forEach((c) => send(c, msg)); }
+
+        function publicState() {
+            return {
+                t: 'state',
+                phase: game.phase,
+                mode: game.mode,
+                pot: game.pot,
+                current: game.current,
+                spinning: sim.phase !== 'lying',
+                last: game.last,
+                winner: game.winner,
+                faces: getActiveFaces().map((f) => String(f.code).toUpperCase()),
+                players: game.players.map((p) => ({
+                    pid: p.pid, name: p.name, color: p.color, tokens: p.tokens, points: p.points,
+                    online: p.online, out: isOut(p)
+                }))
+            };
+        }
+        let stateTimer = null;
+        function broadcastState() {
+            // łączenie wielu zmian w jedną wysyłkę
+            if (stateTimer) return;
+            stateTimer = setTimeout(() => { stateTimer = null; broadcast(publicState()); }, 30);
+        }
+
+        function cleanName(name, pid) {
+            let n = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Gracz';
+            const base = n; let k = 2;
+            while (game.players.some((p) => p.pid !== pid && p.name.toLowerCase() === n.toLowerCase())) n = `${base} ${k++}`.slice(0, 16);
+            return n;
+        }
+
+        function handleMessage(conn, msg) {
+            if (!msg || typeof msg !== 'object') return;
+            const pid = typeof msg.pid === 'string' ? msg.pid.slice(0, 40) : conn.__pid;
+            if (pid) lastSeen.set(pid, Date.now());
+
+            switch (msg.t) {
+                case 'hello': {
+                    if (!pid) return;
+                    let p = playerByPid(pid);
+                    if (!p) {
+                        if (game.players.length >= MAX_PLAYERS) { send(conn, { t: 'full' }); return; }
+                        const used = new Set(game.players.map((x) => x.color));
+                        const color = PLAYER_COLORS.find((c) => !used.has(c)) || PLAYER_COLORS[game.players.length % PLAYER_COLORS.length];
+                        p = { pid, name: cleanName(msg.name, pid), color, tokens: INITIAL_TOKENS, points: 0, online: true };
+                        // dołączenie w trakcie gry: wpisowe jak wszyscy
+                        if (game.phase === 'playing' && game.mode === 'classic') { p.tokens -= ANTE; game.pot += ANTE; }
+                        game.players.push(p);
+                        showSplash('Dołącza', p.name, '', 1500);
+                        audio.chime();
+                    } else {
+                        p.name = cleanName(msg.name || p.name, pid);
+                    }
+                    const old = conns.get(pid);
+                    if (old && old !== conn) { try { old.close(); } catch (e) {} }
+                    conn.__pid = pid;
+                    conns.set(pid, conn);
+                    p.online = true;
+                    if (game.phase === 'playing' && (!game.current || !canTakeTurn(playerByPid(game.current)))) {
+                        if (sim.phase === 'lying') game.current = canTakeTurn(p) ? p.pid : nextPlayerPid(game.current);
+                    }
+                    send(conn, { t: 'welcome', pid, name: p.name, color: p.color, code: roomCode });
+                    saveGame();
+                    render();
+                    broadcastState();
+                    break;
+                }
+                case 'ping':
+                    send(conn, { t: 'pong' });
+                    break;
+                case 'grab': {
+                    const p = playerByPid(conn.__pid);
+                    if (p && sim.phase === 'lying' && (game.phase !== 'playing' || game.current === p.pid)) setStatus(`✋ ${p.name} łapie bączka…`);
+                    break;
+                }
+                case 'spin': {
+                    const p = playerByPid(conn.__pid);
+                    if (!p) return;
+                    if (game.phase === 'playing' && game.current !== p.pid) { send(conn, { t: 'notyourturn' }); return; }
+                    if (game.phase === 'over') return;
+                    startSpin(msg.power, msg.dir, p.pid);
+                    break;
+                }
+                case 'start': {
+                    if (sim.phase !== 'lying') return;
+                    if (game.phase === 'lobby' && game.players.filter((x) => x.online).length >= 2) newGame();
+                    else if (game.phase === 'over') newGame();
+                    break;
+                }
+                case 'leave': {
+                    const p = playerByPid(conn.__pid);
+                    if (!p) return;
+                    if (game.phase === 'lobby') {
+                        game.players = game.players.filter((x) => x.pid !== p.pid);
+                    } else {
+                        p.online = false;
+                        if (game.current === p.pid && sim.phase === 'lying') game.current = nextPlayerPid(p.pid);
+                    }
+                    conns.delete(p.pid);
+                    saveGame(); render(); broadcastState();
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
+
+        function markOffline(pid) {
+            const p = playerByPid(pid);
+            if (!p || !p.online) return;
+            p.online = false;
+            if (game.phase === 'playing' && game.current === pid && sim.phase === 'lying') {
+                game.current = nextPlayerPid(pid);
+                const n = playerByPid(game.current);
+                if (n && n.pid !== pid) sendTo(n.pid, { t: 'yourturn' });
+            }
+            saveGame(); render(); broadcastState();
+        }
+
+        function onConnClosed(conn) {
+            const pid = conn.__pid;
+            if (!pid || conns.get(pid) !== conn) return;
+            conns.delete(pid);
+            markOffline(pid);
+        }
+
+        // telefon, który zasnął, często nie zamyka połączenia – sprawdzamy "puls"
+        setInterval(() => {
+            const now = Date.now();
+            conns.forEach((c, pid) => {
+                if (now - (lastSeen.get(pid) || 0) > PING_TIMEOUT_MS) {
+                    conns.delete(pid);
+                    try { c.close(); } catch (e) {}
+                    markOffline(pid);
+                }
+            });
+        }, 4000);
+
+        // ==========================================
+        // 6. INTERFEJS TV
+        // ==========================================
+        function setStatus(text) { $('status').textContent = text; }
+
+        let splashTimer = null;
+        function showSplash(small, big, msg, ms) {
+            $('splash-small').textContent = small || '';
+            $('splash-big').textContent = big || '';
+            $('splash-msg').textContent = msg || '';
+            const el = $('splash');
+            el.style.display = 'flex';
+            const box = el.firstElementChild;
+            box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
+            clearTimeout(splashTimer);
+            splashTimer = setTimeout(hideSplash, ms || 2000);
+        }
+        function hideSplash() { clearTimeout(splashTimer); $('splash').style.display = 'none'; }
+
+        function showOverlay(id, focusId) {
+            $(id).classList.add('show');
+            if (focusId) setTimeout(() => $(focusId).focus(), 30);
+        }
+        function hideOverlay(id) { $(id).classList.remove('show'); }
+
+        function render() {
+            $('pot').textContent = game.mode === 'classic' ? String(game.pot) : '–';
+            $('btn-faces').textContent = game.mode === 'classic' ? 'Ścianki: Klasyk' : 'Ścianki: Własne';
+            $('btn-sound').textContent = game.sound ? 'Dźwięk: wł.' : 'Dźwięk: wył.';
+            $('btn-start').textContent = game.phase === 'lobby' ? 'Start gry' : 'Nowa gra';
+            $('btn-skip').disabled = game.phase !== 'playing';
+
+            const list = $('players');
+            list.innerHTML = '';
+            if (!game.players.length) {
+                const e = document.createElement('div');
+                e.className = 'empty';
+                e.textContent = 'Nikt jeszcze nie dołączył. Zeskanujcie kod QR telefonami – potrzeba co najmniej 2 graczy.';
+                list.appendChild(e);
+            }
+            game.players.forEach((p) => {
+                const row = document.createElement('div');
+                row.className = 'pl' + (p.pid === game.current && game.phase === 'playing' ? ' current' : '') + (isOut(p) ? ' out' : '') + (p.online ? '' : ' offline');
+                const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = p.color;
+                const name = document.createElement('span'); name.className = 'name'; name.textContent = p.name;
+                row.append(dot, name);
+                if (p.pid === game.current && game.phase === 'playing') {
+                    const t = document.createElement('span'); t.className = 'turn'; t.textContent = 'KRĘCI'; row.appendChild(t);
+                }
+                const sc = document.createElement('span'); sc.className = 'score';
+                sc.textContent = game.mode === 'classic' ? `${p.tokens} ●` : `${p.points} pkt`;
+                row.appendChild(sc);
+                list.appendChild(row);
+            });
+
+            if (sim.phase === 'lying') {
+                const online = game.players.filter((p) => p.online).length;
+                if (game.phase === 'lobby') {
+                    setStatus(online >= 2
+                        ? `👥 ${online} graczy gotowych – „Start gry” na telefonie albo pilocie`
+                        : '📱 Czekamy na graczy – zeskanujcie kod QR');
+                } else if (game.phase === 'playing') {
+                    const cur = playerByPid(game.current);
+                    setStatus(cur ? `👉 Kolej: ${cur.name}${cur.online ? '' : ' (rozłączony)'}` : '⏸️ Czekamy na graczy online');
+                } else if (game.phase === 'over') {
+                    setStatus(`🏆 Wygrywa ${game.winner || ''}`);
+                }
+            }
+            refreshFreeArea();
+        }
+
+        // Przyciski
+        $('btn-begin').addEventListener('click', () => {
+            audio.ensure(); audio.clack(0.6);
+            hideOverlay('ov-start');
+            requestWakeLock();
+            $('btn-start').focus();
+            if (game.phase === 'over' && game.winner) showWinner();
+        });
+        $('btn-start').addEventListener('click', () => {
+            if (sim.phase !== 'lying') return;
+            if (game.phase === 'lobby') {
+                if (game.players.length >= 2) newGame();
+                else { showSplash('Za mało graczy', 'Min. 2', 'Zeskanujcie kod QR telefonami', 2200); }
+            } else {
+                showOverlay('ov-confirm', 'btn-confirm-yes');
+            }
+        });
+        $('btn-confirm-yes').addEventListener('click', () => { hideOverlay('ov-confirm'); newGame(); $('btn-start').focus(); });
+        $('btn-confirm-no').addEventListener('click', () => { hideOverlay('ov-confirm'); $('btn-start').focus(); });
+        $('btn-winner-new').addEventListener('click', () => { newGame(); $('btn-start').focus(); });
+        $('btn-spin').addEventListener('click', () => {
+            if (game.phase === 'over') return;
+            startSpin(0.5 + Math.random() * 0.5, Math.random() > 0.5 ? 1 : -1, game.phase === 'playing' ? game.current : null);
+        });
+        $('btn-faces').addEventListener('click', () => {
+            if (sim.phase !== 'lying') return;
+            if (game.phase === 'playing') { showSplash('Najpierw', 'Nowa gra', 'Ścianki zmienisz przed startem gry', 2200); return; }
+            game.mode = game.mode === 'classic' ? 'custom' : 'classic';
+            refreshTextures(null);
+            saveGame(); render(); broadcastState();
+        });
+        $('btn-skip').addEventListener('click', () => {
+            if (game.phase !== 'playing' || sim.phase !== 'lying') return;
+            game.current = nextPlayerPid(game.current);
+            const n = playerByPid(game.current);
+            if (n) { showSplash('Teraz kręci', n.name, '', 1600); sendTo(n.pid, { t: 'yourturn' }); }
+            saveGame(); render(); broadcastState();
+        });
+        $('btn-sound').addEventListener('click', () => {
+            game.sound = !game.sound;
+            if (!game.sound) audio.stopSpin(); else audio.clack(0.5);
+            saveGame(); render();
+        });
+        $('btn-full').addEventListener('click', () => {
+            const d = document;
+            if (d.fullscreenElement) { if (d.exitFullscreen) d.exitFullscreen().catch(() => {}); }
+            else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => {});
+        });
+
+        // Pilot TV: strzałki przechodzą między przyciskami, OK klika
+        function navButtons() {
+            const ov = document.querySelector('.overlay.show');
+            const scope = ov || document;
+            return Array.from(scope.querySelectorAll('[data-nav]')).filter((b) => !b.disabled && b.offsetParent !== null);
+        }
+        document.addEventListener('keydown', (e) => {
+            const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+            if (e.key in keys) {
+                const btns = navButtons();
+                if (!btns.length) return;
+                const i = btns.indexOf(document.activeElement);
+                const ni = i < 0 ? 0 : (i + keys[e.key] + btns.length) % btns.length;
+                btns[ni].focus();
+                e.preventDefault();
+            } else if ((e.key === 'Enter' || e.key === ' ') && !(document.activeElement && document.activeElement.matches('button'))) {
+                const btns = navButtons();
+                if (btns.length) { btns[0].focus(); btns[0].click(); }
+                e.preventDefault();
+            }
+        });
+
+        let wakeLock = null;
+        function requestWakeLock() {
+            if (wakeLock || !('wakeLock' in navigator)) return;
+            navigator.wakeLock.request('screen').then((l) => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {});
+        }
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') requestWakeLock(); });
+
+        // ==========================================
+        // 7. PĘTLA
+        // ==========================================
+        let lastFrame = performance.now();
+        let lastAreaCheck = 0;
+
+        function loop(now) {
+            requestAnimationFrame(loop);
+            const dt = Math.min((now - lastFrame) / 1000, 0.05);
+            lastFrame = now;
+            if (now - lastAreaCheck > 700) { lastAreaCheck = now; refreshFreeArea(); }
+
+            if (sim.phase === 'spinning') {
+                const abs = Math.abs(sim.angularVelocity);
+                sim.absSpeed = abs;
+                const dir = sim.angularVelocity >= 0 ? 1 : -1;
+                sim.spinAngle += sim.angularVelocity * dt;
+                const friction = 3.1 + (abs < 12 ? (12 - abs) * 0.34 : 0);
+                sim.angularVelocity = dir > 0 ? Math.max(0, sim.angularVelocity - friction * dt) : Math.min(0, sim.angularVelocity + friction * dt);
+                const sn = Math.min(1, abs / 45);
+                sim.spiralPhase += (1.6 + sn * 2.2) * dir * dt;
+                sim.spiralRadius = Math.max(0.12, sim.spiralRadius * (1 - 0.38 * dt));
+                sim.posX += (Math.cos(sim.spiralPhase) * sim.spiralRadius - sim.posX) * 2.6 * dt;
+                sim.posZ += (Math.sin(sim.spiralPhase) * sim.spiralRadius - sim.posZ) * 2.6 * dt;
+                sim.posX = Math.max(-1.45, Math.min(1.45, sim.posX));
+                sim.posZ = Math.max(-1.25, Math.min(1.25, sim.posZ));
+                const stab = Math.min(1, abs / 16);
+                sim.tiltAngle += ((1 - stab) * 0.42 - sim.tiltAngle) * 4.2 * dt;
+                sim.precessionRate = (3.6 + (1 - stab) * 9) * dir;
+                sim.precessionAngle = wrapPi(sim.precessionAngle + sim.precessionRate * dt);
+                audio.updateSpin(abs, 1 - stab);
+                if (abs < sim.fallThreshold) {
+                    sim.phase = 'falling';
+                    sim.fallProgress = 0;
+                    sim.startFallTilt = sim.tiltAngle;
+                    sim.startFallSpin = sim.spinAngle;
+                    sim.targetRestSpin = Math.round((sim.spinAngle + sim.angularVelocity * FALL_DURATION / 3) / REST_STEP) * REST_STEP;
+                    sim.clackedOnce = false;
+                    audio.stopSpin();
+                }
+                applyTransform();
+            } else if (sim.phase === 'falling') {
+                sim.fallProgress += dt / FALL_DURATION;
+                const t = Math.min(1, sim.fallProgress);
+                sim.absSpeed = 0;
+                const eased = t < 0.72 ? Math.pow(t / 0.72, 2) : 1 - Math.sin(((t - 0.72) / 0.28) * Math.PI) * 0.06;
+                sim.tiltAngle = sim.startFallTilt + (Math.PI / 2 - sim.startFallTilt) * eased;
+                sim.spinAngle = sim.startFallSpin + (sim.targetRestSpin - sim.startFallSpin) * (1 - Math.pow(1 - t, 3));
+                sim.precessionAngle = wrapPi(sim.precessionAngle + sim.precessionRate * Math.pow(1 - t, 2) * dt);
+                if (t >= 0.72 && !sim.clackedOnce) { sim.clackedOnce = true; audio.clack(0.95); }
+                applyTransform();
+                if (t >= 1) {
+                    sim.phase = 'lying';
+                    sim.tiltAngle = Math.PI / 2;
+                    sim.spinAngle = sim.targetRestSpin;
+                    applyTransform();
+                    onStopped();
+                }
+            }
+
+            updateCameraTarget();
+            if (useWebGL && renderer) {
+                try {
+                    const k = 1 - Math.exp(-5 * dt);
+                    ['pos', 'look'].forEach((part) => ['x', 'y', 'z'].forEach((ax) => {
+                        camCur[part][ax] += (camTgt[part][ax] - camCur[part][ax]) * k;
+                    }));
+                    camera.position.set(camCur.pos.x, camCur.pos.y, camCur.pos.z);
+                    camera.lookAt(camCur.look.x, camCur.look.y, camCur.look.z);
+                    renderer.render(scene, camera);
+                } catch (e) {
+                    useWebGL = false; init2D(); render2D();
+                }
+            } else {
+                render2D();
+            }
+        }
+
+        // ==========================================
+        // 8. START
+        // ==========================================
+        function startApp() {
+            loadGame();
+            useWebGL = init3D();
+            if (!useWebGL) init2D();
+            sim.spinAngle = -2 * Math.PI / 3;
+            sim.targetFaceIndex = 0;
+            refreshTextures(0);
+            applyTransform();
+            onResize();
+            render();
+            updateCameraTarget();
+            camCur.pos = { ...camTgt.pos }; camCur.look = { ...camTgt.look };
+            startPeer();
+            setTimeout(() => $('btn-begin').focus(), 50);
+            if (document.fonts && document.fonts.load) {
+                document.fonts.load('900 100px Inter', 'ĄĆĘŁŃÓŚŹŻ').then(() => {
+                    textureCache.forEach((t) => t.dispose()); textureCache.clear();
+                    refreshTextures(sim.phase === 'lying' ? sim.targetFaceIndex : null);
+                }).catch(() => {});
+            }
+            requestAnimationFrame(loop);
+        }
+        window.addEventListener('resize', onResize);
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
+        else startApp();
+
+        // do testów
+        window.__baczekTV = { game, sim, get code() { return roomCode; } };
+    })();
+    </script>
+</body>
+</html>

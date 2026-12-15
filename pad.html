@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#4a321f">
+    <title>Bączek – pilot</title>
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+        input { user-select: text; -webkit-user-select: text; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: radial-gradient(circle at 50% 30%, #b88a45 0%, #8a6430 55%, #4a321f 100%);
+            color: #1c1917;
+        }
+        .screen {
+            position: fixed; inset: 0; display: none; flex-direction: column; gap: 10px;
+            padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px);
+        }
+        .screen.show { display: flex; }
+        .glass {
+            background: rgba(255, 250, 242, 0.95); border: 1px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 10px 28px rgba(38, 20, 8, 0.28); border-radius: 18px;
+        }
+        h1 { margin: 0; font-size: 28px; font-weight: 900; color: #7f1d1d; text-align: center; }
+        .sub { text-align: center; font-size: 13px; font-weight: 700; color: #fff7e6; text-shadow: 0 1px 2px rgba(0,0,0,0.4); }
+        label { display: block; font-size: 11px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: #78716c; margin: 0 0 6px; }
+        input[type=text] {
+            width: 100%; font: inherit; font-size: 20px; font-weight: 900; padding: 12px 14px; border-radius: 14px;
+            border: 2px solid #d6d3d1; background: #fafaf9; color: #111; outline: none;
+        }
+        input[type=text]:focus { border-color: #991b1b; }
+        #in-code { text-transform: uppercase; letter-spacing: 0.3em; text-align: center; font-size: 30px; }
+        .btn {
+            font: inherit; font-weight: 900; border: 0; border-radius: 16px; padding: 14px 16px; font-size: 17px;
+            background: #e7e5e4; color: #1c1917; touch-action: manipulation;
+        }
+        .btn:active { transform: scale(0.98); }
+        .btn.primary { background: linear-gradient(#b91c1c, #7f1d1d); color: #fff; box-shadow: 0 6px 16px rgba(127,29,29,0.35); }
+        .btn.amber { background: #f59e0b; color: #1c1917; }
+        .btn:disabled { opacity: 0.4; }
+        .err { min-height: 18px; font-size: 13px; font-weight: 800; color: #b91c1c; text-align: center; }
+
+        /* Ekran gry */
+        .top { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+        .dot { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; border: 2px solid rgba(0,0,0,0.15); }
+        .me { flex: 1; min-width: 0; font-size: 17px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tokens { font-size: 17px; font-weight: 900; color: #7f1d1d; white-space: nowrap; }
+        .net { font-size: 10px; font-weight: 800; color: #78716c; white-space: nowrap; }
+        .net.ok { color: #15803d; } .net.bad { color: #b45309; }
+
+        #banner { padding: 12px 14px; text-align: center; font-size: 20px; font-weight: 900; transition: background 0.2s, color 0.2s; }
+        #banner.mine { background: #991b1b; color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+        #banner small { display: block; font-size: 12px; font-weight: 800; opacity: 0.8; margin-top: 2px; }
+        @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(251,191,36,0.0); } 50% { box-shadow: 0 0 0 6px rgba(251,191,36,0.55); } }
+
+        #zone-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+        #zone {
+            position: relative; width: min(86vw, 52vh); height: min(86vw, 52vh); border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,250,242,0.22) 0%, rgba(255,250,242,0.08) 60%, rgba(255,250,242,0.02) 100%);
+            border: 3px dashed rgba(255, 247, 230, 0.55); touch-action: none; transition: opacity 0.2s;
+        }
+        #zone.disabled { opacity: 0.35; }
+        #zone canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        #zone svg { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0,0,0,0.35)); }
+        #zone-hint {
+            position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); white-space: nowrap;
+            font-size: 13px; font-weight: 900; color: #fff7e6; text-shadow: 0 1px 3px rgba(0,0,0,0.6); pointer-events: none;
+        }
+
+        .controls { display: flex; gap: 8px; align-items: stretch; }
+        .power { flex: 1; display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+        .power .bar { flex: 1; height: 10px; background: #d6d3d1; border-radius: 99px; overflow: hidden; }
+        .power .fill { height: 100%; width: 0; background: linear-gradient(90deg, #10b981, #f59e0b, #b91c1c); }
+        .power b { font-size: 13px; width: 38px; text-align: right; }
+        .power span { font-size: 10px; font-weight: 900; letter-spacing: 0.1em; color: #57534e; }
+
+        #last { padding: 8px 12px; font-size: 14px; font-weight: 800; text-align: center; display: none; }
+        #last b { color: #7f1d1d; font-size: 18px; }
+        #chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+        #chips::-webkit-scrollbar { display: none; }
+        .chip { flex-shrink: 0; display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 12px; background: rgba(255,250,242,0.9); font-size: 12px; font-weight: 800; }
+        .chip.cur { background: #991b1b; color: #fff; }
+        .chip.out { opacity: 0.45; text-decoration: line-through; }
+        .chip .d { width: 9px; height: 9px; border-radius: 50%; }
+        #bottom-row { display: flex; gap: 8px; }
+        #bottom-row .btn { flex: 1; }
+        .link { background: none; border: 0; font: inherit; font-size: 12px; font-weight: 800; color: #fff7e6; text-decoration: underline; padding: 4px; }
+
+        #winner-card { padding: 16px; text-align: center; display: none; }
+        #winner-card .t { font-size: 42px; }
+        #winner-card .n { font-size: 24px; font-weight: 900; }
+    </style>
+</head>
+<body>
+
+    <!-- Ekran 1: dołączanie -->
+    <section class="screen show" id="scr-join">
+        <div style="flex:1"></div>
+        <h1>🎲 Bączek</h1>
+        <div class="sub">Telefon jako pilot – bączek kręci się na telewizorze</div>
+        <div class="glass" style="padding:16px;display:flex;flex-direction:column;gap:14px">
+            <div>
+                <label for="in-code">Kod pokoju (z telewizora)</label>
+                <input type="text" id="in-code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+            </div>
+            <div>
+                <label for="in-name">Twoje imię</label>
+                <input type="text" id="in-name" maxlength="16" autocomplete="off" placeholder="np. Ania">
+            </div>
+            <button class="btn primary" id="btn-join">Dołącz do gry</button>
+            <div class="err" id="join-err"></div>
+        </div>
+        <div style="text-align:center"><a class="link" href="index.html">Wolisz grać na jednym telefonie? Otwórz zwykłą wersję</a></div>
+        <div style="flex:1.4"></div>
+    </section>
+
+    <!-- Ekran 2: gra -->
+    <section class="screen" id="scr-play">
+        <div class="top glass">
+            <span class="dot" id="my-dot"></span>
+            <span class="me" id="my-name">Gracz</span>
+            <span class="tokens" id="my-tokens"></span>
+            <span class="net" id="net">łączenie…</span>
+        </div>
+        <div id="banner" class="glass">Łączenie z telewizorem…</div>
+        <div id="last" class="glass"></div>
+        <div id="winner-card" class="glass"><div class="t">🏆</div><div class="n" id="winner-name"></div><div style="font-weight:700;color:#57534e">wygrywa!</div></div>
+        <div id="zone-wrap">
+            <div id="zone" class="disabled">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <polygon points="50,6 88,28 88,72 50,94 12,72 12,28" fill="#8f1016"/>
+                    <polygon points="50,16 79,33 79,67 50,84 21,67 21,33" fill="#fdfcf8"/>
+                    <circle cx="50" cy="50" r="11" fill="#8f1016"/>
+                    <circle cx="50" cy="50" r="4" fill="#b91c1c"/>
+                </svg>
+                <canvas id="zone-canvas"></canvas>
+                <div id="zone-hint">Zakręć palcem dookoła</div>
+            </div>
+        </div>
+        <div class="controls">
+            <div class="power glass"><span>SIŁA</span><div class="bar"><div class="fill" id="power-fill"></div></div><b id="power-val">0%</b></div>
+            <button class="btn primary" id="btn-spin" disabled>ZAKRĘĆ</button>
+        </div>
+        <div id="chips"></div>
+        <div id="bottom-row">
+            <button class="btn amber" id="btn-start" style="display:none">Start gry</button>
+        </div>
+        <button class="link" id="btn-leave">Wyjdź z gry</button>
+    </section>
+
+    <script>
+    (function () {
+        'use strict';
+
+        const PEER_PREFIX = 'baczek-gra-';
+        const PING_EVERY_MS = 5000;
+        const TV_TIMEOUT_MS = 15000;
+        const $ = (id) => document.getElementById(id);
+
+        // Stały identyfikator telefonu – po rozłączeniu wracasz jako ten sam gracz
+        function getPid() {
+            let pid = null;
+            try { pid = localStorage.getItem('baczek_pad_pid'); } catch (e) {}
+            if (!pid) {
+                pid = 'p' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+                try { localStorage.setItem('baczek_pad_pid', pid); } catch (e) {}
+            }
+            return pid;
+        }
+        const myPid = getPid();
+        let myName = '';
+        let roomCode = '';
+        let state = null;       // ostatni stan z TV
+        let joined = false;
+
+        function vibrate(p) { if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} } }
+
+        // ==========================================
+        // 1. DOŁĄCZANIE
+        // ==========================================
+        const inCode = $('in-code');
+        const inName = $('in-name');
+        try { inName.value = localStorage.getItem('baczek_pad_name') || ''; } catch (e) {}
+        const hashCode = (location.hash.match(/[A-Za-z]{4}/) || [''])[0].toUpperCase();
+        inCode.value = hashCode;
+        if (hashCode && !inName.value) setTimeout(() => inName.focus(), 300);
+
+        inCode.addEventListener('input', () => {
+            inCode.value = inCode.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+        });
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('show', s.id === id));
+        }
+
+        $('btn-join').addEventListener('click', () => {
+            const code = inCode.value.toUpperCase().replace(/[^A-Z]/g, '');
+            const name = inName.value.replace(/\s+/g, ' ').trim().slice(0, 16);
+            if (code.length !== 4) { $('join-err').textContent = 'Wpisz 4-literowy kod z telewizora'; return; }
+            if (!name) { $('join-err').textContent = 'Wpisz swoje imię'; inName.focus(); return; }
+            $('join-err').textContent = '';
+            roomCode = code;
+            myName = name;
+            try { localStorage.setItem('baczek_pad_name', name); } catch (e) {}
+            try { history.replaceState(null, '', location.pathname + location.search + '#' + code); } catch (e) {}
+            joined = true;
+            $('my-name').textContent = name;
+            showScreen('scr-play');
+            requestWakeLock();
+            connect();
+        });
+
+        $('btn-leave').addEventListener('click', () => {
+            send({ t: 'leave' });
+            joined = false;
+            setTimeout(() => {
+                try { if (conn) conn.close(); } catch (e) {}
+                conn = null;
+                showScreen('scr-join');
+            }, 150);
+        });
+
+        // ==========================================
+        // 2. POŁĄCZENIE Z TELEWIZOREM (PeerJS)
+        // ==========================================
+        function peerOptions() {
+            const q = new URLSearchParams(location.search);
+            const opts = { debug: 1 };
+            if (q.get('peerhost')) {
+                opts.host = q.get('peerhost');
+                opts.port = Number(q.get('peerport')) || 443;
+                opts.path = q.get('peerpath') || '/';
+                opts.secure = q.get('peersecure') === '1';
+            }
+            return opts;
+        }
+
+        let peer = null;
+        let conn = null;
+        let lastFromTv = 0;
+        let reconnectTimer = null;
+
+        function setNet(kind, text) {
+            const el = $('net');
+            el.textContent = text;
+            el.className = 'net ' + kind;
+        }
+
+        function scheduleReconnect(ms) {
+            if (!joined) return;
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(connect, ms);
+        }
+
+        function connect() {
+            if (!joined) return;
+            clearTimeout(reconnectTimer);
+            if (typeof Peer === 'undefined') {
+                setBanner('⚠️ Nie wczytała się biblioteka połączeń', 'Sprawdź internet i odśwież stronę');
+                return;
+            }
+            setNet('', 'łączenie…');
+            if (!peer || peer.destroyed) {
+                peer = new Peer(undefined, peerOptions());
+                peer.on('open', () => openConn());
+                peer.on('disconnected', () => { setNet('bad', 'łączenie…'); setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} }, 1500); });
+                peer.on('error', (err) => {
+                    const type = err && err.type;
+                    if (type === 'peer-unavailable') {
+                        setNet('bad', 'brak TV');
+                        setBanner(`Nie widzę telewizora z kodem ${roomCode}`, 'Sprawdź kod na ekranie TV – ponawiam co kilka sekund');
+                        scheduleReconnect(4000);
+                    } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(type)) {
+                        setNet('bad', 'brak sieci');
+                        setBanner('Brak połączenia z serwerem gry', 'Ponawiam…');
+                        try { peer.destroy(); } catch (e) {}
+                        peer = null;
+                        scheduleReconnect(4000);
+                    }
+                });
+            } else if (peer.open) {
+                openConn();
+            } else if (peer.disconnected) {
+                try { peer.reconnect(); } catch (e) {}
+            }
+        }
+
+        function openConn() {
+            if (!joined || !peer || !peer.open) return;
+            try { if (conn) conn.close(); } catch (e) {}
+            const c = peer.connect(PEER_PREFIX + roomCode, { reliable: true, serialization: 'json', metadata: { pid: myPid } });
+            conn = c;
+            const openTimeout = setTimeout(() => { if (conn === c && !c.open) { try { c.close(); } catch (e) {} scheduleReconnect(1000); } }, 12000);
+            c.on('open', () => {
+                clearTimeout(openTimeout);
+                if (conn !== c) return;
+                lastFromTv = Date.now();
+                setNet('ok', '🟢 TV');
+                c.send({ t: 'hello', pid: myPid, name: myName });
+            });
+            c.on('data', (msg) => { if (conn === c) handle(msg); });
+            c.on('close', () => {
+                if (conn !== c) return;
+                conn = null;
+                setNet('bad', 'rozłączono');
+                setBanner('Utracono połączenie z TV', 'Łączę ponownie…');
+                scheduleReconnect(2000);
+            });
+            c.on('error', () => {});
+        }
+
+        function send(msg) {
+            try { if (conn && conn.open) { conn.send(Object.assign({ pid: myPid }, msg)); return true; } } catch (e) {}
+            return false;
+        }
+
+        // puls: TV wie, że wciąż jesteśmy; my wiemy, że TV żyje
+        setInterval(() => {
+            if (!joined) return;
+            if (conn && conn.open) {
+                send({ t: 'ping' });
+                if (Date.now() - lastFromTv > TV_TIMEOUT_MS) {
+                    try { conn.close(); } catch (e) {}
+                    conn = null;
+                    setNet('bad', 'brak TV');
+                    scheduleReconnect(500);
+                }
+            }
+        }, PING_EVERY_MS);
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && joined) {
+                requestWakeLock();
+                if (!conn || !conn.open) connect();
+            }
+        });
+
+        // ==========================================
+        // 3. WIADOMOŚCI Z TV
+        // ==========================================
+        let myColor = '#999';
+        function handle(msg) {
+            if (!msg || typeof msg !== 'object') return;
+            lastFromTv = Date.now();
+            switch (msg.t) {
+                case 'welcome':
+                    myName = msg.name || myName;
+                    myColor = msg.color || myColor;
+                    $('my-name').textContent = myName;
+                    $('my-dot').style.background = myColor;
+                    break;
+                case 'state':
+                    state = msg;
+                    render();
+                    break;
+                case 'yourturn':
+                    vibrate([90, 60, 90]);
+                    break;
+                case 'spinning':
+                    setBanner(msg.name ? `🌀 Kręci ${msg.name}…` : '🌀 Bączek się kręci…', 'Patrz na telewizor!');
+                    $('banner').classList.remove('mine');
+                    setZoneEnabled(false);
+                    break;
+                case 'result':
+                    showLast(msg);
+                    vibrate(msg.pid === myPid ? [40, 40, 120] : 25);
+                    break;
+                case 'notyourturn':
+                    updatePower(0);
+                    render();
+                    flashHint('To nie Twoja kolej');
+                    break;
+                case 'full':
+                    joined = false;
+                    showScreen('scr-join');
+                    $('join-err').textContent = 'Pokój jest pełny (8 graczy)';
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        function setBanner(text, small) {
+            const b = $('banner');
+            b.textContent = text;
+            if (small) { const s = document.createElement('small'); s.textContent = small; b.appendChild(s); }
+        }
+
+        function showLast(r) {
+            const el = $('last');
+            el.innerHTML = '';
+            const who = document.createElement('span');
+            who.textContent = r.name ? `${r.name}: ` : 'Wypadło: ';
+            const code = document.createElement('b');
+            code.textContent = r.code;
+            const msg = document.createElement('span');
+            msg.textContent = r.msg ? ` – ${r.msg}` : '';
+            el.append(who, code, msg);
+            el.style.display = 'block';
+        }
+
+        function isMyTurn() {
+            return !!state && state.phase === 'playing' && state.current === myPid && !state.spinning;
+        }
+        function canSpinNow() {
+            if (!state || state.spinning || !(conn && conn.open)) return false;
+            if (state.phase === 'lobby') return true;      // rzut próbny przed startem
+            return isMyTurn();
+        }
+
+        function render() {
+            if (!state) return;
+            const me = state.players.find((p) => p.pid === myPid);
+            if (me) {
+                $('my-dot').style.background = me.color;
+                $('my-name').textContent = me.name;
+                $('my-tokens').textContent = state.mode === 'classic' ? `${me.tokens} ●` : `${me.points} pkt`;
+            }
+            const cur = state.players.find((p) => p.pid === state.current);
+            const online = state.players.filter((p) => p.online).length;
+            const banner = $('banner');
+            banner.classList.remove('mine');
+            $('winner-card').style.display = 'none';
+            $('zone-wrap').style.display = '';
+
+            if (state.spinning) {
+                setBanner('🌀 Bączek się kręci…', 'Patrz na telewizor!');
+            } else if (state.phase === 'lobby') {
+                setBanner(online >= 2 ? `👥 Graczy: ${online} – można zaczynać` : '⏳ Czekamy na innych graczy…',
+                    state.mode === 'classic' ? 'Możesz zrobić rzut próbny' : 'Ścianki własne – rzut próbny dozwolony');
+            } else if (state.phase === 'playing') {
+                if (isMyTurn()) {
+                    setBanner('🎯 Twoja kolej!', 'Zakręć palcem dookoła koła i puść');
+                    banner.classList.add('mine');
+                } else if (me && me.out) {
+                    setBanner('Odpadłeś 😅', cur ? `Teraz kręci ${cur.name}` : '');
+                } else {
+                    setBanner(cur ? `Kręci: ${cur.name}` : 'Czekamy…', `Pula: ${state.pot}`);
+                }
+            } else if (state.phase === 'over') {
+                setBanner('🏁 Koniec gry', '');
+                $('winner-name').textContent = state.winner || '';
+                $('winner-card').style.display = 'block';
+                $('zone-wrap').style.display = 'none';
+            }
+
+            if (state.last && !$('last').textContent) showLast(state.last);
+
+            const startBtn = $('btn-start');
+            if (state.phase === 'lobby') {
+                startBtn.style.display = '';
+                startBtn.textContent = 'Start gry';
+                startBtn.disabled = online < 2 || state.spinning;
+            } else if (state.phase === 'over') {
+                startBtn.style.display = '';
+                startBtn.textContent = 'Nowa gra';
+                startBtn.disabled = false;
+            } else {
+                startBtn.style.display = 'none';
+            }
+
+            const chips = $('chips');
+            chips.innerHTML = '';
+            state.players.forEach((p) => {
+                const c = document.createElement('div');
+                c.className = 'chip' + (p.pid === state.current && state.phase === 'playing' ? ' cur' : '') + (p.out ? ' out' : '');
+                const d = document.createElement('span'); d.className = 'd'; d.style.background = p.color;
+                const n = document.createElement('span');
+                n.textContent = `${p.name}${p.online ? '' : ' 📵'} · ${state.mode === 'classic' ? p.tokens : p.points}`;
+                c.append(d, n);
+                chips.appendChild(c);
+            });
+
+            setZoneEnabled(canSpinNow());
+        }
+
+        function setZoneEnabled(on) {
+            $('zone').classList.toggle('disabled', !on);
+            $('btn-spin').disabled = !on;
+            $('zone-hint').textContent = on ? 'Zakręć palcem dookoła' : (state && state.phase === 'playing' ? 'Poczekaj na swoją kolej' : 'Czekaj…');
+        }
+
+        let hintTimer = null;
+        function flashHint(text) {
+            $('zone-hint').textContent = text;
+            clearTimeout(hintTimer);
+            hintTimer = setTimeout(() => setZoneEnabled(canSpinNow()), 1800);
+        }
+
+        $('btn-start').addEventListener('click', () => { send({ t: 'start' }); vibrate(20); });
+        $('btn-spin').addEventListener('click', () => {
+            if (!canSpinNow()) return;
+            sendSpin(0.5 + Math.random() * 0.5, Math.random() > 0.5 ? 1 : -1);
+        });
+
+        function sendSpin(power, dir) {
+            if (send({ t: 'spin', power, dir })) {
+                vibrate([30, 25, 45]);
+                updatePower(Math.round(power * 100));
+                setZoneEnabled(false);
+                setBanner('🌀 Poszło!', 'Patrz na telewizor');
+            }
+        }
+
+        // ==========================================
+        // 4. GEST KRĘCENIA (jak w grze na telefonie)
+        // ==========================================
+        const zone = $('zone');
+        const zc = $('zone-canvas');
+        const zctx = zc.getContext('2d');
+
+        const VEL_WINDOW_MS = 120;
+        const MIN_SPAN_MS = 70;
+        const MIN_FINGER_DIST = 45;
+        const MAX_STEP = 0.5;
+        const MIN_TWIST_ANGLE = 0.35;
+        const MIN_TWIST_VEL = 3.0;
+        const FULL_POWER_VEL = 20;
+
+        const twist = { mode: 'none', ids: [], p1: null, p2: null, center: { x: 0, y: 0 }, lastAngle: 0, cumulativeAngle: 0, samples: [] };
+        const pointers = new Map();
+
+        function normalizeAngleDelta(d) { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
+        function resetTwist(now, angle) { twist.lastAngle = angle; twist.cumulativeAngle = 0; twist.samples = [{ t: now, cum: 0 }]; }
+        function windowVelocity(now) {
+            const s = twist.samples;
+            if (s.length < 2) return 0;
+            let anchor = s[0];
+            for (let i = s.length - 1; i >= 0; i--) { if (now - s[i].t >= VEL_WINDOW_MS) { anchor = s[i]; break; } }
+            return (twist.cumulativeAngle - anchor.cum) / (Math.max(MIN_SPAN_MS, now - anchor.t) / 1000);
+        }
+        function twistPower(now) {
+            const vel = Math.abs(windowVelocity(now));
+            const amp = Math.abs(twist.cumulativeAngle);
+            const sp = Math.max(0, Math.min(1, (vel - MIN_TWIST_VEL) / (FULL_POWER_VEL - MIN_TWIST_VEL)));
+            return sp * Math.max(0.35, Math.min(1, 0.35 + amp / 1.6));
+        }
+        function recordAngle(angle, now, dist) {
+            let dA = normalizeAngleDelta(angle - twist.lastAngle);
+            twist.lastAngle = angle;
+            if (dist < MIN_FINGER_DIST) dA = 0;
+            dA = Math.max(-MAX_STEP, Math.min(MAX_STEP, dA));
+            twist.cumulativeAngle += dA;
+            twist.samples.push({ t: now, cum: twist.cumulativeAngle });
+            while (twist.samples.length > 2 && now - twist.samples[1].t > VEL_WINDOW_MS) twist.samples.shift();
+            updatePower(Math.round(twistPower(now) * 100));
+        }
+        function updatePower(pct) { $('power-fill').style.width = pct + '%'; $('power-val').textContent = pct + '%'; }
+
+        function zoneCenter() {
+            const r = zone.getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2, r };
+        }
+
+        zone.addEventListener('pointerdown', (e) => {
+            if (!canSpinNow()) { flashHint(state && state.phase === 'playing' ? 'Poczekaj na swoją kolej' : 'Czekaj…'); return; }
+            e.preventDefault();
+            try { zone.setPointerCapture(e.pointerId); } catch (err) {}
+            const now = performance.now();
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (twist.mode === 'none') {
+                twist.mode = 'one';
+                twist.ids = [e.pointerId];
+                twist.center = zoneCenter();
+                twist.p1 = { x: e.clientX, y: e.clientY };
+                resetTwist(now, Math.atan2(e.clientY - twist.center.y, e.clientX - twist.center.x));
+                send({ t: 'grab' });
+                vibrate(10);
+            } else if (twist.mode === 'one' && pointers.size >= 2) {
+                const a = pointers.get(twist.ids[0]); const b = pointers.get(e.pointerId);
+                twist.mode = 'two';
+                twist.ids = [twist.ids[0], e.pointerId];
+                twist.p1 = { ...a }; twist.p2 = { ...b };
+                twist.center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+                resetTwist(now, Math.atan2(b.y - a.y, b.x - a.x));
+            }
+            draw();
+        });
+
+        zone.addEventListener('pointermove', (e) => {
+            if (!pointers.has(e.pointerId)) return;
+            const now = performance.now();
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (twist.mode === 'one' && e.pointerId === twist.ids[0]) {
+                const c = twist.center;
+                twist.p1 = { x: e.clientX, y: e.clientY };
+                recordAngle(Math.atan2(e.clientY - c.y, e.clientX - c.x), now, 2 * Math.hypot(e.clientX - c.x, e.clientY - c.y));
+            } else if (twist.mode === 'two' && twist.ids.includes(e.pointerId)) {
+                const a = pointers.get(twist.ids[0]); const b = pointers.get(twist.ids[1]);
+                twist.p1 = { ...a }; twist.p2 = { ...b };
+                twist.center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+                recordAngle(Math.atan2(b.y - a.y, b.x - a.x), now, Math.hypot(b.x - a.x, b.y - a.y));
+            }
+            draw();
+        });
+
+        function endPointer(e) {
+            if (!pointers.has(e.pointerId)) return;
+            pointers.delete(e.pointerId);
+            if ((twist.mode === 'one' || twist.mode === 'two') && twist.ids.includes(e.pointerId)) {
+                const now = performance.now();
+                const vel = windowVelocity(now);
+                const amp = Math.abs(twist.cumulativeAngle);
+                const power = twistPower(now);
+                twist.mode = 'none'; twist.ids = []; twist.samples = [];
+                draw();
+                if (amp >= MIN_TWIST_ANGLE && Math.abs(vel) >= MIN_TWIST_VEL && canSpinNow()) {
+                    sendSpin(Math.max(0.22, power), vel >= 0 ? -1 : 1);
+                } else {
+                    updatePower(0);
+                    if (amp > 0.15) flashHint('Za słabo – zakręć szybciej');
+                }
+            }
+            if (pointers.size === 0) { twist.mode = 'none'; draw(); }
+        }
+        zone.addEventListener('pointerup', endPointer);
+        zone.addEventListener('pointercancel', endPointer);
+
+        function draw() {
+            const r = zone.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            if (zc.width !== Math.round(r.width * dpr)) { zc.width = Math.round(r.width * dpr); zc.height = Math.round(r.height * dpr); }
+            zctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            zctx.clearRect(0, 0, r.width, r.height);
+            if (twist.mode === 'none') return;
+            const ox = r.left, oy = r.top;
+            const c = { x: twist.center.x - ox, y: twist.center.y - oy };
+            const one = twist.mode === 'one';
+            const p1 = { x: twist.p1.x - ox, y: twist.p1.y - oy };
+            const p2 = one ? null : { x: twist.p2.x - ox, y: twist.p2.y - oy };
+            const radius = one ? Math.max(28, Math.hypot(p1.x - c.x, p1.y - c.y)) : Math.max(28, Math.hypot(p2.x - p1.x, p2.y - p1.y) / 2);
+            const ang = one ? Math.atan2(p1.y - c.y, p1.x - c.x) : Math.atan2(p2.y - p1.y, p2.x - p1.x);
+            if (Math.abs(twist.cumulativeAngle) > 0.03) {
+                const cum = Math.max(-Math.PI * 1.9, Math.min(Math.PI * 1.9, twist.cumulativeAngle));
+                zctx.beginPath();
+                zctx.arc(c.x, c.y, radius, ang - cum, ang, cum < 0);
+                zctx.strokeStyle = '#f59e0b'; zctx.lineWidth = 7; zctx.lineCap = 'round'; zctx.stroke();
+            }
+            (one ? [p1] : [p1, p2]).forEach((p) => {
+                zctx.beginPath(); zctx.arc(p.x, p.y, 24, 0, Math.PI * 2);
+                zctx.fillStyle = 'rgba(153,27,27,0.4)'; zctx.fill();
+                zctx.lineWidth = 3; zctx.strokeStyle = '#fde68a'; zctx.stroke();
+            });
+        }
+
+        // blokada przewijania strony podczas kręcenia (iOS)
+        document.addEventListener('touchmove', (e) => {
+            if (e.target && e.target.closest && e.target.closest('#chips')) return;
+            if (e.cancelable) e.preventDefault();
+        }, { passive: false });
+
+        let wakeLock = null;
+        function requestWakeLock() {
+            if (wakeLock || !('wakeLock' in navigator)) return;
+            navigator.wakeLock.request('screen').then((l) => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {});
+        }
+
+        // Jeśli imię i kod są zapamiętane, a link ma kod – od razu dołącz
+        if (hashCode && inName.value.trim()) {
+            setTimeout(() => $('btn-join').click(), 200);
+        }
+
+        window.__baczekPad = { get state() { return state; }, pid: myPid, sendSpin };
+    })();
+    </script>
+</body>
+</html>
