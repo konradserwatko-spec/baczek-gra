@@ -128,25 +128,30 @@
 
         /* Boczne kolumny: historia (lewa) i pula (prawa) */
         .side-col {
-            width: 60px; flex-shrink: 0; border-radius: 14px; padding: 6px 4px;
-            display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-height: 0;
+            width: 46px; flex-shrink: 0; border-radius: 12px; padding: 5px 3px;
+            display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-height: 0;
+            background: rgba(255, 250, 242, 0.22) !important;
+            border: 1px solid rgba(255, 255, 255, 0.35) !important;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12) !important;
+            backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
         }
-        .side-title { font-size: 8px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: #78716c; text-align: center; }
+        @media (min-width: 700px) { .side-col { width: 64px; padding: 7px 5px; } }
+        .side-title { font-size: 7px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.6); text-align: center; }
         .side-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; scrollbar-width: none; }
         .side-scroll::-webkit-scrollbar { display: none; }
         .side-scroll, .side-scroll * { touch-action: pan-y; }
-        .hist-item { border-radius: 8px; padding: 3px 2px; text-align: center; background: rgba(231,229,228,0.85); border: 1px solid rgba(214,211,209,0.8); }
-        .hist-item .c { display: block; font-size: 12px; font-weight: 900; color: #44403c; line-height: 1.1; word-break: break-all; }
+        .hist-item { border-radius: 7px; padding: 2px 1px; text-align: center; background: rgba(255,255,255,0.72); border: 1px solid rgba(255,255,255,0.5); }
+        .hist-item .c { display: block; font-size: 11px; font-weight: 900; color: #44403c; line-height: 1.1; word-break: break-all; }
         .hist-item .n { display: block; font-size: 8px; font-weight: 800; color: #78716c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .hist-item.first { background: var(--acc2, #f59e0b); border-color: rgba(0,0,0,0.15); }
-        .hist-item.first .c { font-size: 15px; color: #0c0a09; }
+        .hist-item.first .c { font-size: 13px; color: #0c0a09; }
         .hist-item.first .n { color: #1c1917; }
-        .hist-empty { font-size: 9px; font-weight: 700; color: #a8a29e; text-align: center; font-style: italic; padding-top: 4px; }
+        .hist-empty { font-size: 8px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.6); text-align: center; font-style: italic; padding-top: 4px; }
         .side-pot { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
-        .pot-coin { width: 18px; height: 18px; border-radius: 50%; background: var(--acc2, #fbbf24); border: 2px solid rgba(0,0,0,0.25); align-self: center; }
-        .pot-num { text-align: center; font-size: 22px; font-weight: 900; color: var(--acc, #7f1d1d); line-height: 1; }
-        .side-btn { border-radius: 10px; padding: 5px 2px; font-size: 15px; font-weight: 900; line-height: 1.05; background: rgba(231,229,228,0.95); color: #1c1917; }
-        .side-btn small { font-size: 8px; font-weight: 800; color: #57534e; text-transform: uppercase; letter-spacing: 0.02em; }
+        .pot-coin { width: 14px; height: 14px; border-radius: 50%; background: var(--acc2, #fbbf24); border: 2px solid rgba(0,0,0,0.25); align-self: center; }
+        .pot-num { text-align: center; font-size: 19px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.7); line-height: 1; }
+        .side-btn { border-radius: 9px; padding: 4px 1px; font-size: 13px; font-weight: 900; line-height: 1.05; background: rgba(255,255,255,0.72); color: #1c1917; }
+        .side-btn small { font-size: 7px; font-weight: 800; color: #57534e; text-transform: uppercase; letter-spacing: 0.02em; }
         .side-btn.amber { background: var(--acc2, #f59e0b); }
         .side-btn.amber small { color: #1c1917; }
         .side-btn:active { transform: scale(0.96); }
@@ -230,8 +235,8 @@
         </header>
 
         <!-- Środek: historia (lewa) | stół | pula (prawa) -->
-        <div id="middle" class="relative flex-1 min-h-0 flex flex-row items-stretch gap-2 px-2 pt-1.5 pointer-events-none w-full max-w-md mx-auto">
-            <aside id="history-col" class="side-col glass-panel pointer-events-auto">
+        <div id="middle" class="relative flex-1 min-h-0 flex flex-row items-stretch gap-2 px-2 sm:px-4 pt-1.5 pointer-events-none w-full">
+            <aside id="history-col" class="side-col pointer-events-auto">
                 <div class="side-title">Historia</div>
                 <div id="history-list" class="side-scroll"></div>
             </aside>
@@ -249,7 +254,7 @@
                 </div>
             </div>
         </main>
-            <aside id="pot-col" class="side-col glass-panel pointer-events-auto">
+            <aside id="pot-col" class="side-col pointer-events-auto">
                 <div id="pot-bar" class="side-pot">
                     <div class="side-title">Pula</div>
                     <span class="pot-coin"></span>
@@ -1637,7 +1642,7 @@
         const pointers = new Map();
 
         function isUiTarget(t) {
-            return !!(t && t.closest && t.closest('button, input, select, textarea, .glass-panel, .modal, #light-minimal-bar'));
+            return !!(t && t.closest && t.closest('button, input, select, textarea, .glass-panel, .side-col, .modal, #light-minimal-bar'));
         }
 
         function normalizeAngleDelta(d) {

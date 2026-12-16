@@ -56,8 +56,8 @@
             bg: '#0f2a1d', fog: '#0b1f15', fogDensity: 0.024,
             ambient: ['#fff1dc', 0.7], dir: ['#ffe7c2', 1.1], rim: ['#ffd27a', 0.6],
             body: { core: '#b3121b', tip: '#d4a017', handle: '#d4a017', metal: 0.25, rough: 0.3 },
-            face: { bg: '#fffaf0', ink: '#b3121b', stroke: '#14532d', win: '#d4a017', font: 'Inter' },
-            table: { kind: 'plaid', repeat: 4 },
+            face: { decor: 'xmas' },
+            table: { kind: 'xmas', repeat: 10 },
             blur: ['#b3121b', '#fffaf0', '#14532d'],
             ui: { acc: '#b3121b', acc2: '#d4a017', page: '#0f2a1d', page2: '#14532d' },
             effects: 'snow', burst: 'always', burstColors: ['#d4a017', '#ffffff', '#b3121b', '#f5d77a']
@@ -68,7 +68,7 @@
             ambient: ['#fff3d6', 0.55], dir: ['#fff0c9', 1.2], rim: ['#f5d77a', 0.8],
             body: { core: '#111111', tip: '#d4af37', handle: '#d4af37', metal: 0.7, rough: 0.28, emissive: '#3a2a05', emissiveInt: 0.4 },
             face: { bg: '#0d0d10', ink: '#f5d77a', stroke: '#d4af37', win: '#ffffff', font: 'Playfair Display', glow: true },
-            table: { kind: 'glitter', repeat: 5 },
+            table: { kind: 'newyear', repeat: 10 },
             blur: ['#d4af37', '#0d0d10', '#f5d77a'],
             ui: { acc: '#a16207', acc2: '#facc15', page: '#07070a', page2: '#3a2a05' },
             effects: 'confetti', burst: 'always', burstColors: ['#d4af37', '#f5d77a', '#e5e7eb', '#f472b6', '#60a5fa']
@@ -85,6 +85,104 @@
             effects: 'none', burst: 'big', burstColors: ['#facc15', '#b91c1c', '#ffffff', '#111111']
         }
     ];
+
+    const CLASSIC_BODY = { core: '#8f1016', tip: '#8f1016', handle: '#8f1016', metal: 0.08, rough: 0.3 };
+    const CLASSIC_FACE = { bg: '#fdfcf8', ink: '#111113', stroke: '#18181b', win: '#d97706', font: 'Inter' };
+    const CLASSIC_BLUR = ['#8f1016', '#e8e1d6', '#a8a199'];
+    THEMES.forEach((t) => {
+        const decor = t.face && t.face.decor;
+        t.body = CLASSIC_BODY;
+        t.face = Object.assign({}, CLASSIC_FACE, decor ? { decor } : {});
+        if (decor === 'xmas') Object.assign(t.face, { bg: '#fffaf0', ink: '#b3121b', stroke: '#b3121b', win: '#d4a017' });
+        t.blur = CLASSIC_BLUR;
+    });
+
+    // ---------- Emoji (choinki, Mikołaje, renifery…) ----------
+    const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif';
+    let emojiOk = null;
+    function emojiSupported() {
+        if (emojiOk !== null) return emojiOk;
+        try {
+            const c = document.createElement('canvas');
+            c.width = c.height = 40;
+            const x = c.getContext('2d');
+            x.font = `32px ${EMOJI_FONT}`;
+            x.textBaseline = 'top';
+            x.fillText('🎄', 0, 0);
+            const d = x.getImageData(0, 0, 40, 40).data;
+            let colored = 0;
+            for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60 && d[i + 1] - d[i] > 40) colored++;
+            emojiOk = colored > 25;
+        } catch (e) { emojiOk = false; }
+        return emojiOk;
+    }
+    // zapas, gdy urządzenie nie rysuje kolorowych emoji
+    function vectorFallback(ctx, e, x, y, size) {
+        ctx.save();
+        ctx.translate(x, y);
+        if (e === '🎄') {
+            ctx.fillStyle = '#166534';
+            [[0.5, 0.0], [0.42, 0.22], [0.34, 0.42]].forEach(([w, top], i) => {
+                ctx.beginPath();
+                ctx.moveTo(0, -size * 0.5 + top * size * 0.6);
+                ctx.lineTo(size * w, size * (0.05 + i * 0.12));
+                ctx.lineTo(-size * w, size * (0.05 + i * 0.12));
+                ctx.closePath(); ctx.fill();
+            });
+            ctx.fillStyle = '#7c2d12'; ctx.fillRect(-size * 0.07, size * 0.28, size * 0.14, size * 0.16);
+            ctx.fillStyle = '#facc15'; star(ctx, 0, -size * 0.5, size * 0.12, size * 0.05);
+        } else if (e === '❄️') {
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, size * 0.06); ctx.lineCap = 'round';
+            for (let i = 0; i < 3; i++) { ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(-size * 0.4, 0); ctx.lineTo(size * 0.4, 0); ctx.stroke(); }
+        } else {
+            ctx.fillStyle = e === '🎅' || e === '🎁' || e === '🔔' ? '#dc2626' : '#facc15';
+            star(ctx, 0, 0, size * 0.42, size * 0.18);
+        }
+        ctx.restore();
+    }
+    function drawEmoji(ctx, e, x, y, size, rot) {
+        if (e === 'YEAR') {
+            ctx.save();
+            ctx.translate(x, y); if (rot) ctx.rotate(rot);
+            ctx.fillStyle = '#f5d77a'; ctx.shadowColor = '#facc15'; ctx.shadowBlur = 10;
+            ctx.font = `900 ${Math.round(size * 0.5)}px "Playfair Display", Georgia, serif`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(String(nextYear()), 0, 0);
+            ctx.restore();
+            return;
+        }
+        if (!emojiSupported()) { vectorFallback(ctx, e, x, y, size); return; }
+        ctx.save();
+        ctx.translate(x, y);
+        if (rot) ctx.rotate(rot);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#000000';   // kolorowe emoji przejmują przezroczystość wypełnienia
+        ctx.font = `${Math.round(size)}px ${EMOJI_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(e, 0, size * 0.04);
+        ctx.restore();
+    }
+    // wzór z emoji powtarzalny bez szwów (kafel W×W, komórki cell×cell, co drugi rząd przesunięty)
+    function emojiPattern(ctx, W, R, items, cell, size) {
+        let k = 0;
+        for (let gy = 0; gy < W; gy += cell) {
+            for (let gx = 0; gx < W; gx += cell) {
+                const off = ((gy / cell) % 2) * cell / 2;
+                const e = items[k++ % items.length];
+                const x = gx + off + cell / 2 + (R() - 0.5) * cell * 0.25;
+                const y = gy + cell / 2 + (R() - 0.5) * cell * 0.25;
+                const rot = (R() - 0.5) * 0.5;
+                [-W, 0, W].forEach((dx) => [-W, 0, W].forEach((dy) => {
+                    if (x + dx > -size && x + dx < W + size && y + dy > -size && y + dy < W + size) drawEmoji(ctx, e, x + dx, y + dy, size, rot);
+                }));
+            }
+        }
+    }
+    function nextYear() {
+        const d = new Date();
+        return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
+    }
 
     const FONT_FAMILIES = {
         Inter: 'Inter',
@@ -141,7 +239,7 @@
         }
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, W);
-        if (!bgOverride && visualState !== 'dimmed') decorateFace(ctx, W, t);
+        if (!bgOverride && visualState !== 'dimmed') decorateFace(ctx, W, t, label);
         ctx.strokeStyle = stroke;
         ctx.lineWidth = lw;
         ctx.strokeRect(14, 14, W - 28, W - 28);
@@ -151,7 +249,8 @@
         const wgt = fontWeight(t);
         ctx.font = `${wgt} 100px ${stack}`;
         const w = ctx.measureText(text).width || 1;
-        const size = Math.max(40, Math.min(t.face.font === 'Orbitron' ? 200 : 230, Math.floor(100 * 430 / w)));
+        const xmas = t.face.decor === 'xmas' && !bgOverride;
+        const size = Math.max(40, Math.min(xmas ? 170 : 230, Math.floor(100 * (xmas ? 300 : 430) / w)));
         ctx.font = `${wgt} ${size}px ${stack}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -164,38 +263,31 @@
         ctx.shadowBlur = 0;
     }
 
-    function decorateFace(ctx, W, t) {
-        // drobne ozdoby w rogach ścianek
+    const XMAS_FACE_SETS = [
+        ['🎄', '🎅', '🦌', '🎁'], ['⛄', '🎄', '🔔', '⭐'], ['🦌', '🎁', '🎄', '❄️'],
+        ['🎅', '⭐', '🎁', '🦌'], ['🔔', '🎄', '⛄', '🎅'], ['🎁', '❄️', '🦌', '🎄']
+    ];
+    function hashStr(str) { let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h; }
+
+    function decorateFace(ctx, W, t, label) {
+        if (t.face.decor !== 'xmas') return;
         ctx.save();
-        if (t.id === 'xmas') {
-            ctx.fillStyle = '#d4a017';
-            [[60, 60], [W - 60, 60], [60, W - 60], [W - 60, W - 60]].forEach(([x, y]) => star(ctx, x, y, 22, 9));
-        } else if (t.id === 'newyear') {
-            ctx.fillStyle = 'rgba(212,175,55,0.55)';
-            for (let i = 0; i < 26; i++) {
-                const x = 40 + Math.random() * (W - 80), y = Math.random() < 0.5 ? 40 + Math.random() * 60 : W - 100 + Math.random() * 60;
-                ctx.fillRect(x, y, 6, 6);
-            }
-        } else if (t.id === 's70') {
-            ['#c25a31', '#d9a43a', '#847e35'].forEach((c, i) => {
-                ctx.strokeStyle = c; ctx.lineWidth = 12;
-                ctx.beginPath(); ctx.arc(W / 2, W + 40, 170 + i * 16, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
-            });
-        } else if (t.id === 's90') {
-            ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(50, 90); ctx.lineTo(100, 40); ctx.lineTo(110, 105); ctx.fill();
-            ctx.strokeStyle = '#1fb5ac'; ctx.lineWidth = 9; ctx.beginPath();
-            for (let i = 0; i < 6; i++) ctx.lineTo(W - 170 + i * 22, W - 70 + (i % 2 ? -18 : 18));
-            ctx.stroke();
-            ctx.fillStyle = '#ff5e9f'; ctx.beginPath(); ctx.arc(W - 70, 75, 16, 0, Math.PI * 2); ctx.fill();
-        } else if (t.id === 'casino') {
-            ctx.fillStyle = '#b91c1c';
-            ctx.font = '900 46px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText('♦', 62, 62); ctx.fillText('♥', W - 62, W - 62);
-            ctx.fillStyle = '#111'; ctx.fillText('♠', W - 62, 62); ctx.fillText('♣', 62, W - 62);
-        } else if (t.id === 's80') {
-            ctx.strokeStyle = 'rgba(255,42,163,0.35)'; ctx.lineWidth = 3;
-            for (let y = W - 130; y < W - 20; y += 22) { ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(W - 30, y); ctx.stroke(); }
+        // zielona ramka z czerwonymi kropkami jak girlanda
+        ctx.strokeStyle = '#166534'; ctx.lineWidth = 10;
+        ctx.strokeRect(40, 40, W - 80, W - 80);
+        ctx.fillStyle = '#dc2626';
+        for (let i = 0; i < 12; i++) {
+            const p = 40 + (i + 0.5) * (W - 80) / 12;
+            [[p, 40], [p, W - 40], [40, p], [W - 40, p]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill(); });
         }
+        // śnieg
+        ctx.fillStyle = 'rgba(148,163,184,0.35)';
+        const R = rand(hashStr(label || 'x') + 7);
+        for (let i = 0; i < 40; i++) { ctx.beginPath(); ctx.arc(60 + R() * (W - 120), 60 + R() * (W - 120), 2 + R() * 4, 0, Math.PI * 2); ctx.fill(); }
+        // rysuneczki w rogach
+        const set = XMAS_FACE_SETS[hashStr(label || '') % XMAS_FACE_SETS.length];
+        const c = 98, sz = 104;
+        [[c, c], [W - c, c], [c, W - c], [W - c, W - c]].forEach(([x, y], i) => drawEmoji(ctx, set[i], x, y, sz, 0));
         ctx.restore();
     }
 
@@ -244,9 +336,7 @@
                 break;
             }
             case 'neon': {
-                const g = ctx.createLinearGradient(0, 0, 0, W);
-                g.addColorStop(0, '#120720'); g.addColorStop(1, '#0b0b14');
-                ctx.fillStyle = g; ctx.fillRect(0, 0, W, W);
+                ctx.fillStyle = '#0f0819'; ctx.fillRect(0, 0, W, W);
                 ctx.shadowBlur = 14;
                 ctx.shadowColor = '#00f5ff'; ctx.strokeStyle = 'rgba(0,245,255,0.55)'; ctx.lineWidth = 2;
                 for (let i = 32; i < W; i += 64) { line(ctx, i, 0, i, W); line(ctx, 0, i, W, i); }
@@ -262,6 +352,32 @@
                     const x = R() * W, y = R() * W, c = cols[Math.floor(R() * cols.length)], kind = Math.floor(R() * 4), s = 14 + R() * 22, rot = R() * Math.PI;
                     [-W, 0, W].forEach((dx) => [-W, 0, W].forEach((dy) => memphisShape(ctx, x + dx, y + dy, kind, s, rot, c)));
                 }
+                break;
+            }
+            case 'xmas': {
+                // zielony obrus ze śniegiem, choinkami, Mikołajami i reniferami
+                ctx.fillStyle = '#1c5835'; ctx.fillRect(0, 0, W, W);   // jednolite tło = brak szwów między kaflami
+                ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 14;
+                for (let i = -W; i < W * 2; i += 64) line(ctx, i, 0, i + W, W);
+                ctx.fillStyle = 'rgba(255,255,255,0.75)';
+                for (let i = 0; i < 160; i++) { ctx.beginPath(); ctx.arc(R() * W, R() * W, 1 + R() * 2.4, 0, Math.PI * 2); ctx.fill(); }
+                emojiPattern(ctx, W, R, ['🎄', '🎅', '🦌', '⛄', '🎁', '🔔', '🎄', '⭐', '🦌', '🎅', '❄️', '🎁', '🎄', '⛄', '🦌', '🔔'], 128, 74);
+                break;
+            }
+            case 'newyear': {
+                // granatowo-czarny obrus z kieliszkami, fajerwerkami i rokiem
+                ctx.fillStyle = '#0b1028'; ctx.fillRect(0, 0, W, W);
+                for (let i = 0; i < 1400; i++) {
+                    ctx.fillStyle = R() > 0.35 ? `rgba(212,175,55,${0.3 + R() * 0.6})` : `rgba(230,230,240,${0.25 + R() * 0.5})`;
+                    ctx.fillRect(R() * W, R() * W, 1 + R() * 2, 1 + R() * 2);
+                }
+                ctx.strokeStyle = 'rgba(245,215,122,0.25)'; ctx.lineWidth = 3;
+                for (let i = 0; i < 10; i++) {
+                    ctx.beginPath(); let x = R() * W, y = R() * W; ctx.moveTo(x, y);
+                    for (let k = 0; k < 5; k++) { x += 30 + R() * 40; y += Math.sin(k * 1.7) * 30; ctx.lineTo(x, y); }
+                    ctx.stroke();
+                }
+                emojiPattern(ctx, W, R, ['🥂', '🎆', 'YEAR', '🍾', '🎉', '✨', '🎇', '🥂', '🎆', '🍾', '🎉', 'YEAR', '🎇', '✨', '🥂', '🎆'], 128, 66);
                 break;
             }
             case 'plaid': {
