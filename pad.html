@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#4a321f">
     <title>Bączek – pilot</title>
     <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="themes.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
@@ -13,7 +14,7 @@
         html, body {
             margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
-            background: radial-gradient(circle at 50% 30%, #b88a45 0%, #8a6430 55%, #4a321f 100%);
+            background: radial-gradient(circle at 50% 30%, var(--page2, #b88a45) 0%, var(--page, #4a321f) 100%);
             color: #1c1917;
         }
         .screen {
@@ -39,8 +40,8 @@
             background: #e7e5e4; color: #1c1917; touch-action: manipulation;
         }
         .btn:active { transform: scale(0.98); }
-        .btn.primary { background: linear-gradient(#b91c1c, #7f1d1d); color: #fff; box-shadow: 0 6px 16px rgba(127,29,29,0.35); }
-        .btn.amber { background: #f59e0b; color: #1c1917; }
+        .btn.primary { background: linear-gradient(var(--acc-hi, #b91c1c), var(--acc, #7f1d1d)); color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,0.3); }
+        .btn.amber { background: var(--acc2, #f59e0b); color: #1c1917; }
         .btn:disabled { opacity: 0.4; }
         .err { min-height: 18px; font-size: 13px; font-weight: 800; color: #b91c1c; text-align: center; }
 
@@ -53,7 +54,7 @@
         .net.ok { color: #15803d; } .net.bad { color: #b45309; }
 
         #banner { padding: 12px 14px; text-align: center; font-size: 20px; font-weight: 900; transition: background 0.2s, color 0.2s; }
-        #banner.mine { background: #991b1b; color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+        #banner.mine { background: var(--acc, #991b1b); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
         #banner small { display: block; font-size: 12px; font-weight: 800; opacity: 0.8; margin-top: 2px; }
         @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(251,191,36,0.0); } 50% { box-shadow: 0 0 0 6px rgba(251,191,36,0.55); } }
 
@@ -83,7 +84,7 @@
         #chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
         #chips::-webkit-scrollbar { display: none; }
         .chip { flex-shrink: 0; display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 12px; background: rgba(255,250,242,0.9); font-size: 12px; font-weight: 800; }
-        .chip.cur { background: #991b1b; color: #fff; }
+        .chip.cur { background: var(--acc, #991b1b); color: #fff; }
         .chip.out { opacity: 0.45; text-decoration: line-through; }
         .chip .d { width: 9px; height: 9px; border-radius: 50%; }
         #bottom-row { display: flex; gap: 8px; }
@@ -132,10 +133,10 @@
         <div id="zone-wrap">
             <div id="zone" class="disabled">
                 <svg viewBox="0 0 100 100" aria-hidden="true">
-                    <polygon points="50,6 88,28 88,72 50,94 12,72 12,28" fill="#8f1016"/>
+                    <polygon points="50,6 88,28 88,72 50,94 12,72 12,28" style="fill:var(--acc,#8f1016)"/>
                     <polygon points="50,16 79,33 79,67 50,84 21,67 21,33" fill="#fdfcf8"/>
-                    <circle cx="50" cy="50" r="11" fill="#8f1016"/>
-                    <circle cx="50" cy="50" r="4" fill="#b91c1c"/>
+                    <circle cx="50" cy="50" r="11" style="fill:var(--acc,#8f1016)"/>
+                    <circle cx="50" cy="50" r="4" style="fill:var(--acc2,#f59e0b)"/>
                 </svg>
                 <canvas id="zone-canvas"></canvas>
                 <div id="zone-hint">Zakręć palcem dookoła</div>
@@ -343,6 +344,7 @@
         // 3. WIADOMOŚCI Z TV
         // ==========================================
         let myColor = '#999';
+        let appliedTheme = null;
         function handle(msg) {
             if (!msg || typeof msg !== 'object') return;
             lastFromTv = Date.now();
@@ -355,6 +357,10 @@
                     break;
                 case 'state':
                     state = msg;
+                    if (window.BaczekThemes && msg.theme && msg.theme !== appliedTheme) {
+                        appliedTheme = msg.theme;
+                        BaczekThemes.applyCss(BaczekThemes.get(msg.theme));
+                    }
                     render();
                     break;
                 case 'yourturn':

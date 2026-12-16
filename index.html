@@ -10,7 +10,8 @@
     <title>Bączek - Gra Towarzyska 3D</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Shrikhand&family=Orbitron:wght@900&family=Bungee&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
+    <script src="themes.js"></script>
     <style>
         * {
             box-sizing: border-box;
@@ -116,6 +117,46 @@
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         .no-scrollbar, .no-scrollbar * { touch-action: pan-x; }
+
+        /* Kolory motywu (ustawiane z themes.js) */
+        html, body { background-color: var(--page, #4a321f); }
+        .bg-red-800, .seg-btn.on-red { background-color: var(--acc, #991b1b) !important; }
+        .text-red-800, .text-red-900 { color: var(--acc, #991b1b) !important; }
+        .seg-btn.on-amber, .bg-amber-500, .bg-amber-400 { background-color: var(--acc2, #f59e0b) !important; }
+        .border-amber-500 { border-color: var(--acc2, #f59e0b) !important; }
+        #btn-spin-quick { background: linear-gradient(var(--acc-hi, #b91c1c), var(--acc, #7f1d1d)) !important; }
+
+        /* Boczne kolumny: historia (lewa) i pula (prawa) */
+        .side-col {
+            width: 60px; flex-shrink: 0; border-radius: 14px; padding: 6px 4px;
+            display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-height: 0;
+        }
+        .side-title { font-size: 8px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: #78716c; text-align: center; }
+        .side-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; scrollbar-width: none; }
+        .side-scroll::-webkit-scrollbar { display: none; }
+        .side-scroll, .side-scroll * { touch-action: pan-y; }
+        .hist-item { border-radius: 8px; padding: 3px 2px; text-align: center; background: rgba(231,229,228,0.85); border: 1px solid rgba(214,211,209,0.8); }
+        .hist-item .c { display: block; font-size: 12px; font-weight: 900; color: #44403c; line-height: 1.1; word-break: break-all; }
+        .hist-item .n { display: block; font-size: 8px; font-weight: 800; color: #78716c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .hist-item.first { background: var(--acc2, #f59e0b); border-color: rgba(0,0,0,0.15); }
+        .hist-item.first .c { font-size: 15px; color: #0c0a09; }
+        .hist-item.first .n { color: #1c1917; }
+        .hist-empty { font-size: 9px; font-weight: 700; color: #a8a29e; text-align: center; font-style: italic; padding-top: 4px; }
+        .side-pot { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+        .pot-coin { width: 18px; height: 18px; border-radius: 50%; background: var(--acc2, #fbbf24); border: 2px solid rgba(0,0,0,0.25); align-self: center; }
+        .pot-num { text-align: center; font-size: 22px; font-weight: 900; color: var(--acc, #7f1d1d); line-height: 1; }
+        .side-btn { border-radius: 10px; padding: 5px 2px; font-size: 15px; font-weight: 900; line-height: 1.05; background: rgba(231,229,228,0.95); color: #1c1917; }
+        .side-btn small { font-size: 8px; font-weight: 800; color: #57534e; text-transform: uppercase; letter-spacing: 0.02em; }
+        .side-btn.amber { background: var(--acc2, #f59e0b); }
+        .side-btn.amber small { color: #1c1917; }
+        .side-btn:active { transform: scale(0.96); }
+        .side-spacer { flex: 1; }
+
+        /* Wybór motywu */
+        .theme-card { border-radius: 16px; padding: 10px; text-align: left; border: 3px solid transparent; background: rgba(255,255,255,0.85); }
+        .theme-card.on { border-color: var(--acc, #991b1b); }
+        .theme-card .sw { display: flex; gap: 3px; margin-top: 6px; }
+        .theme-card .sw span { flex: 1; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.1); }
     </style>
 </head>
 <body class="text-stone-800">
@@ -186,31 +227,15 @@
                 <div id="players-strip" class="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5"></div>
             </div>
 
-            <!-- Wiersz 3: pula (tryb klasyczny) -->
-            <div id="pot-bar" class="glass-panel rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 pointer-events-auto">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-3.5 h-3.5 rounded-full bg-amber-400 border border-amber-600 inline-block shrink-0"></span>
-                    <span class="text-xs font-extrabold text-stone-800 whitespace-nowrap">
-                        Pula: <span id="pot-amount" class="text-red-900 font-black text-sm">4</span>
-                    </span>
-                    <button id="btn-free-players" type="button" class="bg-stone-200/80 active:scale-95 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold text-stone-700 whitespace-nowrap" title="Liczba graczy">👥 <span id="free-players-count">4</span></button>
-                </div>
-                <div class="flex items-center gap-1">
-                    <button id="btn-pot-add" type="button" class="bg-amber-500/25 active:scale-95 border border-amber-600/30 px-2 py-1 rounded-lg text-[11px] font-extrabold text-stone-900 transition whitespace-nowrap">+1 wszyscy</button>
-                    <button id="btn-new-game" type="button" class="bg-stone-200/80 active:scale-95 px-2 py-1 rounded-lg text-[11px] font-bold text-stone-600 transition whitespace-nowrap">Nowa gra</button>
-                </div>
-            </div>
-
-            <!-- Wiersz 4: historia + cofnij -->
-            <div id="history-bar" class="glass-panel rounded-xl pl-2.5 pr-1 py-1 flex items-center gap-1.5 pointer-events-auto">
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-stone-500 shrink-0">Historia</span>
-                <div id="history-list" class="flex-1 flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0"></div>
-                <button id="btn-undo" type="button" class="shrink-0 bg-stone-200/90 active:scale-95 px-2 py-0.5 rounded-md text-[11px] font-black text-stone-800" title="Cofnij ostatni ruch" disabled>↶</button>
-            </div>
         </header>
 
-        <!-- Środek ekranu -->
-        <main class="relative flex-1 flex flex-col items-center justify-end pointer-events-none px-4 pb-2">
+        <!-- Środek: historia (lewa) | stół | pula (prawa) -->
+        <div id="middle" class="relative flex-1 min-h-0 flex flex-row items-stretch gap-2 px-2 pt-1.5 pointer-events-none w-full max-w-md mx-auto">
+            <aside id="history-col" class="side-col glass-panel pointer-events-auto">
+                <div class="side-title">Historia</div>
+                <div id="history-list" class="side-scroll"></div>
+            </aside>
+            <main class="relative flex-1 min-w-0 flex flex-col items-center justify-end pointer-events-none pb-2">
             <div id="turn-splash" class="hidden absolute inset-x-0 top-1/3 flex justify-center pointer-events-none">
                 <div class="glass-panel rounded-2xl px-5 py-3 text-center">
                     <div class="text-[10px] font-black uppercase tracking-widest text-red-800">Teraz kręci</div>
@@ -220,10 +245,23 @@
             <div id="gesture-hint" class="transition-opacity duration-200">
                 <div class="glass-panel px-3.5 py-1.5 rounded-full flex items-center gap-1.5 text-[11px] font-extrabold text-stone-800 shadow">
                     <span id="hint-icon">👆</span>
-                    <span id="hint-text">Zakręć palcem dookoła bączka i puść!</span>
+                    <span id="hint-text">Kręć palcem dookoła i puść!</span>
                 </div>
             </div>
         </main>
+            <aside id="pot-col" class="side-col glass-panel pointer-events-auto">
+                <div id="pot-bar" class="side-pot">
+                    <div class="side-title">Pula</div>
+                    <span class="pot-coin"></span>
+                    <span id="pot-amount" class="pot-num">4</span>
+                    <button id="btn-pot-add" type="button" class="side-btn amber" title="Wszyscy dokładają po 1">+1<br><small>wszyscy</small></button>
+                    <button id="btn-free-players" type="button" class="side-btn" title="Liczba graczy">👥<br><small id="free-players-count">4</small></button>
+                </div>
+                <div class="side-spacer"></div>
+                <button id="btn-undo" type="button" class="side-btn" title="Cofnij ostatni ruch" disabled>↶<br><small>cofnij</small></button>
+                <button id="btn-new-game" type="button" class="side-btn" title="Nowa gra">🔄<br><small>nowa</small></button>
+            </aside>
+        </div>
 
         <!-- Dolny pasek -->
         <footer id="main-footer" class="relative w-full max-w-md mx-auto px-3 pb-3 sm:pb-5 flex flex-col gap-1.5 pointer-events-none">
@@ -260,6 +298,7 @@
             </div>
             <button id="menu-edit-faces" type="button" class="w-full text-left bg-white/85 border border-stone-200 rounded-2xl px-3.5 py-3 text-sm font-extrabold text-stone-900">✏️ Edytuj własne ścianki</button>
             <button id="menu-players" type="button" class="w-full text-left bg-white/85 border border-stone-200 rounded-2xl px-3.5 py-3 text-sm font-extrabold text-stone-900">👥 Gracze</button>
+            <button id="menu-theme" type="button" class="w-full text-left bg-white/85 border border-stone-200 rounded-2xl px-3.5 py-3 text-sm font-extrabold text-stone-900">🎨 Motyw: <span id="menu-theme-name">Automatyczny</span></button>
             <button id="menu-stats" type="button" class="w-full text-left bg-white/85 border border-stone-200 rounded-2xl px-3.5 py-3 text-sm font-extrabold text-stone-900">📊 Statystyki ścianek</button>
             <button id="menu-motion" type="button" class="w-full text-left bg-white/85 border border-stone-200 rounded-2xl px-3.5 py-3 text-sm font-extrabold text-stone-900">📱 Potrząsanie: <span id="menu-motion-state">wyłączone</span></button>
             <a href="tv.html" class="block w-full text-left bg-amber-100 border border-amber-300 rounded-2xl px-3.5 py-3 text-sm font-extrabold text-stone-900">📺 Graj na telewizorze (telefony jako piloty)</a>
@@ -311,6 +350,20 @@
                 <button id="btn-share-custom" type="button" class="bg-stone-200 active:scale-95 text-stone-800 font-extrabold py-3 px-3.5 rounded-2xl text-xs">🔗 Udostępnij</button>
                 <button id="btn-save-custom" type="button" class="flex-1 bg-red-800 active:scale-95 text-white font-black py-3 rounded-2xl text-sm shadow">Zapisz na bączku</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Modal: Motywy -->
+    <div id="modal-themes" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm modal-scroll">
+        <div class="glass-panel rounded-3xl w-full max-w-md p-5 flex flex-col gap-3 max-h-[88vh] overflow-y-auto animate-pop">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-black text-stone-900">Motyw</h2>
+                    <p class="text-xs text-stone-600 font-medium">Stół, bączek, ścianki i efekty</p>
+                </div>
+                <button type="button" data-close class="w-8 h-8 rounded-xl bg-stone-200 text-stone-700 font-bold">✕</button>
+            </div>
+            <div id="theme-grid" class="grid grid-cols-2 gap-2"></div>
         </div>
     </div>
 
@@ -429,7 +482,8 @@
                 history: [],
                 stats: { classic: [0, 0, 0, 0, 0, 0], custom: [0, 0, 0, 0, 0, 0] },
                 winner: null,
-                lightHintSeen: false
+                lightHintSeen: false,
+                theme: 'auto'          // 'auto' = sezonowo (Święta / Sylwester / Klasyczny)
             };
         }
 
@@ -481,6 +535,7 @@
                 });
                 d.winner = typeof s.winner === 'string' ? s.winner : null;
                 d.lightHintSeen = !!s.lightHintSeen;
+                if (typeof s.theme === 'string' && (s.theme === 'auto' || window.BaczekThemes && BaczekThemes.THEMES.some((t) => t.id === s.theme))) d.theme = s.theme;
                 state = d;
             } catch (e) { /* uszkodzony zapis – start od zera */ }
         }
@@ -600,6 +655,9 @@
         let useWebGL = false;
         let scene = null, camera = null, renderer = null;
         let topPivot = null, coreMesh = null, blurMesh = null;
+        let table = null, tipMat = null, coreMat = null, handleMat = null;
+        let ambientLight = null, dirLight = null, rimLight = null;
+        let fx = null;  // efekty motywu (śnieg, konfetti)
         let facePanels = [], faceMaterials = [];
         let fallbackCanvas = null, fallbackCtx = null;
         const textureCache = new Map();
@@ -665,31 +723,12 @@
         }
 
         function createFaceTexture(labelText, visualState, bgColor) {
-            const key = `${labelText}|${visualState}|${bgColor}`;
+            const T = currentTheme();
+            const key = `${T.id}|${labelText}|${visualState}|${bgColor || ''}`;
             if (textureCache.has(key)) return textureCache.get(key);
-
             const canvas = document.createElement('canvas');
             canvas.width = 512; canvas.height = 512;
-            const ctx = canvas.getContext('2d');
-
-            let bg = bgColor, stroke = '#18181b', ink = '#111113', lw = 18;
-            if (visualState === 'winner') { stroke = '#d97706'; lw = 26; }
-            else if (visualState === 'dimmed') { bg = '#b8bcc2'; stroke = '#686d76'; ink = '#5c6066'; lw = 16; }
-
-            ctx.fillStyle = bg;
-            ctx.fillRect(0, 0, 512, 512);
-            ctx.strokeStyle = stroke;
-            ctx.lineWidth = lw;
-            ctx.strokeRect(14, 14, 484, 484);
-
-            const clean = String(labelText || '').trim().toUpperCase();
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = ink;
-            const size = fitFont(ctx, clean, 430, 230);
-            ctx.font = `900 ${size}px ${FACE_FONT}`;
-            ctx.fillText(clean, 256, 266);
-
+            BaczekThemes.drawFace(canvas, labelText, visualState, T, bgColor || null);
             const tex = new THREE.CanvasTexture(canvas);
             tex.anisotropy = 4;
             if (textureCache.size > 80) {
@@ -697,50 +736,6 @@
                 textureCache.clear();
             }
             textureCache.set(key, tex);
-            return tex;
-        }
-
-        // Tekstura "rozmycia ruchu" – tak wyglądają ścianki przy szybkim obrocie
-        function createBlurTexture() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 16; canvas.height = 256;
-            const ctx = canvas.getContext('2d');
-            const g = ctx.createLinearGradient(0, 0, 0, 256);
-            g.addColorStop(0.00, '#8f1016');
-            g.addColorStop(0.05, '#c9a9a2');
-            g.addColorStop(0.12, '#e8e1d6');
-            g.addColorStop(0.36, '#d7d0c6');
-            g.addColorStop(0.50, '#a8a199');
-            g.addColorStop(0.64, '#d7d0c6');
-            g.addColorStop(0.88, '#e8e1d6');
-            g.addColorStop(0.95, '#c9a9a2');
-            g.addColorStop(1.00, '#8f1016');
-            ctx.fillStyle = g;
-            ctx.fillRect(0, 0, 16, 256);
-            return new THREE.CanvasTexture(canvas);
-        }
-
-        function createTableTexture() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 512; canvas.height = 512;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#a47e3e';
-            ctx.fillRect(0, 0, 512, 512);
-            for (let i = 0; i < 12000; i++) {
-                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(65,42,14,0.13)' : 'rgba(240,205,130,0.11)';
-                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
-            }
-            ctx.strokeStyle = 'rgba(70,45,15,0.09)';
-            ctx.lineWidth = 2;
-            for (let y = 0; y < 512; y += 16) {
-                ctx.beginPath();
-                ctx.moveTo(0, y);
-                ctx.bezierCurveTo(170, y + 7, 340, y - 7, 512, y);
-                ctx.stroke();
-            }
-            const tex = new THREE.CanvasTexture(canvas);
-            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.set(5, 5);
             return tex;
         }
 
@@ -762,8 +757,9 @@
                 container.innerHTML = '';
                 container.appendChild(renderer.domElement);
 
-                scene.add(new THREE.AmbientLight(0xfff4e4, 0.72));
-                const dirLight = new THREE.DirectionalLight(0xfff8eb, 1.15);
+                ambientLight = new THREE.AmbientLight(0xfff4e4, 0.72);
+                scene.add(ambientLight);
+                dirLight = new THREE.DirectionalLight(0xfff8eb, 1.15);
                 dirLight.position.set(4, 12, 6);
                 dirLight.castShadow = true;
                 dirLight.shadow.mapSize.width = 1024;
@@ -771,20 +767,21 @@
                 const d = 7;
                 Object.assign(dirLight.shadow.camera, { left: -d, right: d, top: d, bottom: -d });
                 scene.add(dirLight);
-                const rimLight = new THREE.DirectionalLight(0xffb870, 0.4);
+                rimLight = new THREE.DirectionalLight(0xffb870, 0.4);
                 rimLight.position.set(-5, 5, -5);
                 scene.add(rimLight);
 
-                const table = new THREE.Mesh(
+                table = new THREE.Mesh(
                     new THREE.PlaneGeometry(60, 60),
-                    new THREE.MeshStandardMaterial({ map: createTableTexture(), roughness: 0.8 })
+                    new THREE.MeshStandardMaterial({ roughness: 0.8 })
                 );
                 table.rotation.x = -Math.PI / 2;
                 table.receiveShadow = true;
                 scene.add(table);
 
-                const redWoodMat = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.3, metalness: 0.08 });
-                const hexCoreMat = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.32, metalness: 0.06, flatShading: true });
+                tipMat = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.3, metalness: 0.08 });
+                handleMat = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.3, metalness: 0.08 });
+                coreMat = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.32, metalness: 0.06, flatShading: true });
 
                 topPivot = new THREE.Group();
                 scene.add(topPivot);
@@ -793,11 +790,11 @@
                     new THREE.Vector2(0.0, 0.0), new THREE.Vector2(0.16, 0.14),
                     new THREE.Vector2(0.32, 0.35), new THREE.Vector2(0.98, TIP_HEIGHT)
                 ];
-                const tipMesh = new THREE.Mesh(new THREE.LatheGeometry(tipPoints, 32), redWoodMat);
+                const tipMesh = new THREE.Mesh(new THREE.LatheGeometry(tipPoints, 32), tipMat);
                 tipMesh.castShadow = true;
                 topPivot.add(tipMesh);
 
-                coreMesh = new THREE.Mesh(new THREE.CylinderGeometry(BODY_RADIUS, BODY_RADIUS, BODY_HEIGHT * 1.02, 6, 1, false), hexCoreMat);
+                coreMesh = new THREE.Mesh(new THREE.CylinderGeometry(BODY_RADIUS, BODY_RADIUS, BODY_HEIGHT * 1.02, 6, 1, false), coreMat);
                 coreMesh.position.y = TIP_HEIGHT + BODY_HEIGHT / 2;
                 coreMesh.castShadow = true;
                 topPivot.add(coreMesh);
@@ -818,7 +815,7 @@
 
                 blurMesh = new THREE.Mesh(
                     new THREE.CylinderGeometry(BODY_RADIUS * 1.005, BODY_RADIUS * 1.005, BODY_HEIGHT * 1.0, 36, 1, true),
-                    new THREE.MeshStandardMaterial({ map: createBlurTexture(), transparent: true, opacity: 0, depthWrite: false, roughness: 0.45 })
+                    new THREE.MeshStandardMaterial({ transparent: true, opacity: 0, depthWrite: false, roughness: 0.45 })
                 );
                 blurMesh.position.y = TIP_HEIGHT + BODY_HEIGHT / 2;
                 blurMesh.visible = false;
@@ -829,7 +826,7 @@
                     new THREE.Vector2(0.24, 0.72), new THREE.Vector2(0.18, 1.25), new THREE.Vector2(0.21, 1.58),
                     new THREE.Vector2(0.13, 1.72), new THREE.Vector2(0.0, HANDLE_HEIGHT)
                 ];
-                const handleMesh = new THREE.Mesh(new THREE.LatheGeometry(handlePoints, 32), redWoodMat);
+                const handleMesh = new THREE.Mesh(new THREE.LatheGeometry(handlePoints, 32), handleMat);
                 handleMesh.position.y = TIP_HEIGHT + BODY_HEIGHT;
                 handleMesh.castShadow = true;
                 topPivot.add(handleMesh);
@@ -856,10 +853,11 @@
         function render2DFallback() {
             if (!fallbackCtx) return;
             const w = fallbackCanvas.width, h = fallbackCanvas.height, ctx = fallbackCtx;
-            ctx.fillStyle = '#9c7838';
+            const T = currentTheme();
+            ctx.fillStyle = T.bg;
             ctx.fillRect(0, 0, w, h);
             const spinning = sim.phase !== 'lying';
-            const cx = w / 2 + (spinning ? sim.posX * 45 : 0);
+            const cx = (freeArea.left + (w - freeArea.right)) / 2 + (spinning ? sim.posX * 45 : 0);
             const cy = (freeArea.top + (h - freeArea.bottom)) / 2 + (spinning ? sim.posZ * 45 : 0);
             const scale = Math.min(w, h) * 0.22;
             ctx.save();
@@ -912,31 +910,38 @@
                 if (!mat) continue;
                 let vs = 'normal';
                 if (winnerIndex !== null) vs = i === winnerIndex ? 'winner' : 'dimmed';
-                mat.map = createFaceTexture(faces[i].code, vs, faceColor(i));
-                mat.needsUpdate = true;
+                const customBg = state.mode === 'custom' ? faceColor(i) : null;
+                mat.map = createFaceTexture(faces[i].code, vs, customBg);
+                BaczekThemes.styleFaceMaterial(mat, currentTheme(), customBg);
             }
         }
 
         // Wolne miejsce na bączka między górnym panelem a dolnymi przyciskami (w px).
         // Liczone z układu (offsetTop), więc działa też przy obróconym ekranie.
-        const freeArea = { top: 0, bottom: 0 };
+        const freeArea = { top: 0, bottom: 0, left: 0, right: 0 };
 
         function refreshFreeArea() {
             const size = vp();
-            let top = 0, bottom = 0;
+            let top = 0, bottom = 0, left = 0, right = 0;
             if (state.variant === 'light') {
                 top = lightBar.offsetTop + lightBar.offsetHeight + 8;
                 bottom = 24 + (gestureHint.classList.contains('hidden') ? 0 : 44);
             } else {
-                top = mainHeader.offsetTop + mainHeader.offsetHeight + 6;
+                const mid = $('middle');
+                top = mid.offsetTop + 6;
                 const controlsTop = mainFooter.offsetTop + controlsRow.offsetTop;
                 bottom = size.height - controlsTop + 50; // + miejsce na podpowiedź nad przyciskami
+                const hc = $('history-col'), pc = $('pot-col');
+                if (hc.offsetParent) left = mid.offsetLeft + hc.offsetLeft + hc.offsetWidth + 4;
+                if (pc.offsetParent) right = size.width - (mid.offsetLeft + pc.offsetLeft) + 4;
             }
             top = Math.min(top, size.height * 0.45);
             bottom = Math.min(bottom, size.height * 0.35);
-            if (Math.abs(top - freeArea.top) > 1 || Math.abs(bottom - freeArea.bottom) > 1) {
-                freeArea.top = top;
-                freeArea.bottom = bottom;
+            left = Math.min(left, size.width * 0.3);
+            right = Math.min(right, size.width * 0.3);
+            const next = { top, bottom, left, right };
+            if (Object.keys(next).some((k) => Math.abs(next[k] - freeArea[k]) > 1)) {
+                Object.assign(freeArea, next);
                 applyViewOffset();
             }
         }
@@ -945,9 +950,9 @@
         function applyViewOffset() {
             if (!camera) return;
             const size = vp();
-            const freeCenter = (freeArea.top + (size.height - freeArea.bottom)) / 2;
-            const shift = freeCenter - size.height / 2;
-            camera.setViewOffset(size.width, size.height, 0, -shift, size.width, size.height);
+            const cy = (freeArea.top + (size.height - freeArea.bottom)) / 2 - size.height / 2;
+            const cx = (freeArea.left + (size.width - freeArea.right)) / 2 - size.width / 2;
+            camera.setViewOffset(size.width, size.height, -cx, -cy, size.width, size.height);
             camera.updateProjectionMatrix();
         }
 
@@ -963,7 +968,7 @@
                 camera.aspect = size.width / size.height;
                 renderer.setSize(size.width, size.height);
             }
-            freeArea.top = freeArea.bottom = -1;
+            freeArea.top = freeArea.bottom = freeArea.left = freeArea.right = -1;
             refreshFreeArea();
         }
 
@@ -973,7 +978,8 @@
             const size = vp();
             const aspect = size.width / size.height;
             const freeFrac = Math.max(0.3, (size.height - freeArea.top - freeArea.bottom) / size.height);
-            return Math.max(halfH / (HALF_FOV_TAN * freeFrac), halfW / (HALF_FOV_TAN * aspect));
+            const freeFracW = Math.max(0.4, (size.width - freeArea.left - freeArea.right) / size.width);
+            return Math.max(halfH / (HALF_FOV_TAN * freeFrac), halfW / (HALF_FOV_TAN * aspect * freeFracW));
         }
 
         // Tylko wyliczenie celu kamery – tanie, można co klatkę
@@ -1058,7 +1064,7 @@
             const flipped = document.body.classList.contains('flipped');
             const map = (x, y) => (flipped ? { x: size.width - x, y: size.height - y } : { x, y });
             if (!useWebGL || !camera || !topPivot) {
-                const cx = size.width / 2, cy = (freeArea.top + (size.height - freeArea.bottom)) / 2, s = Math.min(size.width, size.height) * 0.22;
+                const cx = (freeArea.left + (size.width - freeArea.right)) / 2, cy = (freeArea.top + (size.height - freeArea.bottom)) / 2, s = Math.min(size.width, size.height) * 0.22;
                 return { a: map(cx, cy + s * 1.1), b: map(cx, cy - s * 1.5) };
             }
             topPivot.updateMatrixWorld(true);
@@ -1068,6 +1074,43 @@
                 return map((v.x + 1) / 2 * size.width, (1 - v.y) / 2 * size.height);
             };
             return { a: proj(0.15), b: proj(TOTAL_HEIGHT - 0.25) };
+        }
+
+        // ==========================================
+        // 3b. MOTYWY (themes.js)
+        // ==========================================
+        function currentTheme() {
+            return BaczekThemes.get(BaczekThemes.resolve(state.theme));
+        }
+
+        function applyTheme(redraw = true) {
+            const T = currentTheme();
+            BaczekThemes.applyCss(T);
+            const nameEl = document.getElementById('menu-theme-name');
+            if (nameEl) nameEl.textContent = state.theme === 'auto' ? `Automatyczny (${T.name})` : T.name;
+            if (!useWebGL || !scene) return;
+            BaczekThemes.applyToScene(T, {
+                scene, table, tipMat, coreMat, handleMat,
+                ambient: ambientLight, dir: dirLight, rim: rimLight, blurMesh
+            });
+            if (fx) fx.dispose();
+            fx = BaczekThemes.createEffects(T, scene);
+            textureCache.forEach((t) => t.dispose());
+            textureCache.clear();
+            if (redraw) refreshTextures(sim.phase === 'lying' ? sim.targetFaceIndex : null);
+            // napisy dopiero, gdy wczyta się czcionka motywu
+            BaczekThemes.loadFont(T).then(() => {
+                if (currentTheme().id !== T.id) return;
+                textureCache.forEach((t) => t.dispose());
+                textureCache.clear();
+                refreshTextures(sim.phase === 'lying' ? sim.targetFaceIndex : null);
+            });
+        }
+
+        function celebrate(strong) {
+            if (!fx || !topPivot) return;
+            const p = topPivot.position;
+            fx.celebrate({ x: p.x + Math.cos(sim.viewYaw) * 1.5, y: 2.2, z: p.z - Math.sin(sim.viewYaw) * 1.5 }, strong);
         }
 
         // ==========================================
@@ -1094,7 +1137,7 @@
         const btnSpin = $('btn-spin-quick');
         const controlsRow = $('controls-row');
 
-        const DEFAULT_HINT = ['👆', 'Zakręć palcem dookoła bączka i puść!'];
+        const DEFAULT_HINT = ['👆', 'Kręć palcem dookoła i puść!'];
 
         function setHint(icon, text, nudge = false) {
             hintIcon.textContent = icon;
@@ -1375,6 +1418,7 @@
             saveState();
             renderAll();
             showToast(msg, true);
+            celebrate(face.action === 'take_all' || !!state.winner);
 
             if (state.winner) showWinner();
         }
@@ -1394,19 +1438,28 @@
         function renderHistory() {
             historyListEl.innerHTML = '';
             if (!state.history.length) {
-                const s = document.createElement('span');
-                s.className = 'text-[11px] font-medium text-stone-400 italic whitespace-nowrap';
-                s.textContent = 'brak rzutów';
-                historyListEl.appendChild(s);
+                const e = document.createElement('div');
+                e.className = 'hist-empty';
+                e.textContent = 'brak rzutów';
+                historyListEl.appendChild(e);
             }
             state.history.forEach((entry, idx) => {
-                const pill = document.createElement('span');
-                pill.className = idx === 0
-                    ? 'px-2 py-0.5 rounded-md bg-amber-400 border border-amber-600 text-stone-950 font-black text-[11px] shrink-0 shadow-sm whitespace-nowrap'
-                    : 'px-1.5 py-0.5 rounded-md bg-stone-200/80 border border-stone-300/70 text-stone-600 font-bold text-[10px] shrink-0 whitespace-nowrap';
-                pill.textContent = entry;
-                historyListEl.appendChild(pill);
+                const item = document.createElement('div');
+                item.className = 'hist-item' + (idx === 0 ? ' first' : '');
+                const parts = String(entry).split(': ');
+                const code = document.createElement('span');
+                code.className = 'c';
+                code.textContent = parts.length > 1 ? parts.slice(1).join(': ') : parts[0];
+                item.appendChild(code);
+                if (parts.length > 1) {
+                    const name = document.createElement('span');
+                    name.className = 'n';
+                    name.textContent = parts[0];
+                    item.appendChild(name);
+                }
+                historyListEl.appendChild(item);
             });
+            historyListEl.scrollTop = 0;
             btnUndo.disabled = undoStack.length === 0;
         }
 
@@ -1467,6 +1520,8 @@
             mainFooter.classList.toggle('hidden', light);
             turnsBar.classList.toggle('hidden', state.variant !== 'turns');
             potBar.classList.toggle('hidden', state.mode !== 'classic');
+            $('history-col').classList.toggle('hidden', light);
+            $('pot-col').classList.toggle('hidden', light);
             $('btn-free-players').classList.toggle('hidden', state.variant !== 'free');
             $('free-players-count').textContent = String(state.players.length);
             potAmountEl.textContent = String(getPot());
@@ -2170,6 +2225,47 @@
             });
         }
         $('menu-stats').addEventListener('click', () => { renderStats(); closeModal('modal-menu'); openModal('modal-stats'); });
+
+        function renderThemeGrid() {
+            const grid = $('theme-grid');
+            grid.innerHTML = '';
+            const seasonalT = BaczekThemes.get(BaczekThemes.seasonal());
+            const options = [{ id: 'auto', name: 'Automatyczny', emoji: '📅', sub: `teraz: ${seasonalT.name}`, t: seasonalT }]
+                .concat(BaczekThemes.THEMES.map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, sub: '', t })));
+            options.forEach((o) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'theme-card' + (state.theme === o.id ? ' on' : '');
+                const title = document.createElement('div');
+                title.className = 'text-sm font-black text-stone-900';
+                title.textContent = `${o.emoji} ${o.name}`;
+                b.appendChild(title);
+                if (o.sub) {
+                    const sub = document.createElement('div');
+                    sub.className = 'text-[10px] font-bold text-stone-500';
+                    sub.textContent = o.sub;
+                    b.appendChild(sub);
+                }
+                const sw = document.createElement('div');
+                sw.className = 'sw';
+                [o.t.bg, o.t.body.core, o.t.face.bg, o.t.ui.acc, o.t.ui.acc2].forEach((c) => {
+                    const span = document.createElement('span');
+                    span.style.background = c;
+                    sw.appendChild(span);
+                });
+                b.appendChild(sw);
+                b.addEventListener('click', () => {
+                    state.theme = o.id;
+                    saveState();
+                    applyTheme(true);
+                    renderThemeGrid();
+                    audio.clack(0.5);
+                    setTimeout(() => closeModal('modal-themes'), 250);
+                });
+                grid.appendChild(b);
+            });
+        }
+        $('menu-theme').addEventListener('click', () => { renderThemeGrid(); closeModal('modal-menu'); openModal('modal-themes'); });
         $('btn-reset-stats').addEventListener('click', () => {
             state.stats[state.mode] = [0, 0, 0, 0, 0, 0];
             saveState();
@@ -2271,6 +2367,7 @@
             }
 
             updateCameraTarget();
+            if (fx) { try { fx.update(dt, camCurrentLook); } catch (e) { fx = null; } }
 
             if (useWebGL && renderer) {
                 try {
@@ -2311,6 +2408,7 @@
             sim.targetFaceIndex = 0;
             sim.spinAngle = restSpinForFace(0);
 
+            applyTheme(false);
             refreshTextures(0);
             applyTransform();
             onResize();

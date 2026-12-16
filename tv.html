@@ -8,7 +8,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Shrikhand&family=Orbitron:wght@900&family=Bungee&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
+    <script src="themes.js"></script>
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body {
@@ -82,8 +83,13 @@
             padding: 1.1vh 0.8vw; border-radius: 14px; background: #e7e5e4; color: #1c1917;
             outline: none; transition: transform 0.1s, box-shadow 0.1s;
         }
-        .btn.primary { background: linear-gradient(#b91c1c, #7f1d1d); color: #fff; }
-        .btn.amber { background: #f59e0b; color: #1c1917; }
+        .btn.primary { background: linear-gradient(var(--acc-hi, #b91c1c), var(--acc, #7f1d1d)); color: #fff; }
+        .btn.amber { background: var(--acc2, #f59e0b); color: #1c1917; }
+        html, body { background: var(--page, #3a2614); }
+        .brand h1, .pot .val { color: var(--acc, #7f1d1d) !important; }
+        .pot { border-color: var(--acc2, #f59e0b) !important; }
+        .pl.current { border-color: var(--acc, #991b1b) !important; }
+        .pl .turn { background: var(--acc, #991b1b) !important; }
         .btn:focus, .btn:focus-visible { box-shadow: 0 0 0 4px #fbbf24, 0 0 0 7px #7f1d1d; transform: scale(1.03); }
         .btn:disabled { opacity: 0.4; }
 
@@ -149,6 +155,7 @@
             <button class="btn" id="btn-skip" data-nav>Pomiń gracza</button>
             <button class="btn" id="btn-sound" data-nav>Dźwięk: wł.</button>
             <button class="btn" id="btn-full" data-nav>Pełny ekran</button>
+            <button class="btn" id="btn-theme" data-nav style="grid-column: span 2">Motyw: Automatyczny</button>
         </div>
     </aside>
 
@@ -236,7 +243,8 @@
             pot: 0,
             last: null,          // { name, code, msg }
             winner: null,
-            sound: true
+            sound: true,
+            theme: 'auto'
         };
 
         const conns = new Map();     // pid -> DataConnection
@@ -246,7 +254,7 @@
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify({
                     phase: game.phase, mode: game.mode, current: game.current, pot: game.pot,
-                    last: game.last, winner: game.winner, sound: game.sound,
+                    last: game.last, winner: game.winner, sound: game.sound, theme: game.theme,
                     players: game.players.map((p) => ({ pid: p.pid, name: p.name, color: p.color, tokens: p.tokens, points: p.points }))
                 }));
             } catch (e) {}
@@ -260,6 +268,7 @@
                 if (s.mode === 'custom') game.mode = 'custom';
                 game.pot = Math.max(0, Number(s.pot) || 0);
                 game.sound = s.sound !== false;
+                if (typeof s.theme === 'string' && (s.theme === 'auto' || BaczekThemes.THEMES.some((t) => t.id === s.theme))) game.theme = s.theme;
                 game.last = s.last && typeof s.last === 'object' ? { name: String(s.last.name || ''), code: String(s.last.code || ''), msg: String(s.last.msg || '') } : null;
                 game.winner = typeof s.winner === 'string' ? s.winner : null;
                 if (Array.isArray(s.players)) {
@@ -363,6 +372,7 @@
         const stage = $('stage');
         let useWebGL = false;
         let scene, camera, renderer, topPivot, blurMesh;
+        let table, tipMat, coreMat, handleMat, ambientLight, dirLight, rimLight, fx = null;
         let facePanels = [], faceMaterials = [];
         let fallbackCanvas = null, fallbackCtx = null;
         const textureCache = new Map();
@@ -403,21 +413,15 @@
             return Math.max(40, Math.min(maxSize, Math.floor(100 * maxWidth / w)));
         }
 
+        function currentTheme() { return BaczekThemes.get(BaczekThemes.resolve(game.theme)); }
+
         function createFaceTexture(label, vs, bg) {
-            const key = `${label}|${vs}|${bg}`;
+            const T = currentTheme();
+            const key = `${T.id}|${label}|${vs}|${bg || ''}`;
             if (textureCache.has(key)) return textureCache.get(key);
             const c = document.createElement('canvas');
             c.width = 512; c.height = 512;
-            const ctx = c.getContext('2d');
-            let fill = bg, stroke = '#18181b', ink = '#111113', lw = 18;
-            if (vs === 'winner') { stroke = '#d97706'; lw = 26; }
-            else if (vs === 'dimmed') { fill = '#b8bcc2'; stroke = '#686d76'; ink = '#5c6066'; lw = 16; }
-            ctx.fillStyle = fill; ctx.fillRect(0, 0, 512, 512);
-            ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.strokeRect(14, 14, 484, 484);
-            const t = String(label || '').trim().toUpperCase();
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = ink;
-            ctx.font = `900 ${fitFont(ctx, t, 430, 230)}px ${FACE_FONT}`;
-            ctx.fillText(t, 256, 266);
+            BaczekThemes.drawFace(c, label, vs, T, bg || null);
             const tex = new THREE.CanvasTexture(c);
             tex.anisotropy = 4;
             if (textureCache.size > 80) { textureCache.forEach((x) => x.dispose()); textureCache.clear(); }
@@ -425,34 +429,27 @@
             return tex;
         }
 
-        function createBlurTexture() {
-            const c = document.createElement('canvas');
-            c.width = 16; c.height = 256;
-            const ctx = c.getContext('2d');
-            const g = ctx.createLinearGradient(0, 0, 0, 256);
-            [[0, '#8f1016'], [0.05, '#c9a9a2'], [0.12, '#e8e1d6'], [0.36, '#d7d0c6'], [0.5, '#a8a199'],
-             [0.64, '#d7d0c6'], [0.88, '#e8e1d6'], [0.95, '#c9a9a2'], [1, '#8f1016']].forEach(([o, col]) => g.addColorStop(o, col));
-            ctx.fillStyle = g; ctx.fillRect(0, 0, 16, 256);
-            return new THREE.CanvasTexture(c);
+        function applyTheme(redraw = true) {
+            const T = currentTheme();
+            BaczekThemes.applyCss(T);
+            $('btn-theme').textContent = game.theme === 'auto' ? `Motyw: Automatyczny (${T.name})` : `Motyw: ${T.emoji} ${T.name}`;
+            if (!useWebGL || !scene) return;
+            BaczekThemes.applyToScene(T, { scene, table, tipMat, coreMat, handleMat, ambient: ambientLight, dir: dirLight, rim: rimLight, blurMesh });
+            if (fx) fx.dispose();
+            fx = BaczekThemes.createEffects(T, scene);
+            textureCache.forEach((t) => t.dispose()); textureCache.clear();
+            if (redraw) refreshTextures(sim.phase === 'lying' ? sim.targetFaceIndex : null);
+            BaczekThemes.loadFont(T).then(() => {
+                if (currentTheme().id !== T.id) return;
+                textureCache.forEach((t) => t.dispose()); textureCache.clear();
+                refreshTextures(sim.phase === 'lying' ? sim.targetFaceIndex : null);
+            });
         }
 
-        function createTableTexture() {
-            const c = document.createElement('canvas');
-            c.width = 512; c.height = 512;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#a47e3e'; ctx.fillRect(0, 0, 512, 512);
-            for (let i = 0; i < 12000; i++) {
-                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(65,42,14,0.13)' : 'rgba(240,205,130,0.11)';
-                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
-            }
-            ctx.strokeStyle = 'rgba(70,45,15,0.09)'; ctx.lineWidth = 2;
-            for (let y = 0; y < 512; y += 16) {
-                ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(170, y + 7, 340, y - 7, 512, y); ctx.stroke();
-            }
-            const tex = new THREE.CanvasTexture(c);
-            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.set(5, 5);
-            return tex;
+        function celebrate(strong) {
+            if (!fx || !topPivot) return;
+            const p = topPivot.position;
+            fx.celebrate({ x: p.x + Math.cos(sim.viewYaw) * 1.5, y: 2.2, z: p.z - Math.sin(sim.viewYaw) * 1.5 }, strong);
         }
 
         function init3D() {
@@ -471,34 +468,38 @@
                 stage.innerHTML = '';
                 stage.appendChild(renderer.domElement);
 
-                scene.add(new THREE.AmbientLight(0xfff4e4, 0.72));
+                ambientLight = new THREE.AmbientLight(0xfff4e4, 0.72);
+                scene.add(ambientLight);
                 const dir = new THREE.DirectionalLight(0xfff8eb, 1.15);
+                dirLight = dir;
                 dir.position.set(4, 12, 6);
                 dir.castShadow = true;
                 dir.shadow.mapSize.width = dir.shadow.mapSize.height = 1024;
                 Object.assign(dir.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7 });
                 scene.add(dir);
                 const rim = new THREE.DirectionalLight(0xffb870, 0.4);
+                rimLight = rim;
                 rim.position.set(-5, 5, -5);
                 scene.add(rim);
 
-                const table = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({ map: createTableTexture(), roughness: 0.8 }));
+                table = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({ roughness: 0.8 }));
                 table.rotation.x = -Math.PI / 2;
                 table.receiveShadow = true;
                 scene.add(table);
 
-                const red = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.3, metalness: 0.08 });
-                const hex = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.32, metalness: 0.06, flatShading: true });
+                tipMat = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.3, metalness: 0.08 });
+                handleMat = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.3, metalness: 0.08 });
+                coreMat = new THREE.MeshStandardMaterial({ color: 0x8f1016, roughness: 0.32, metalness: 0.06, flatShading: true });
                 topPivot = new THREE.Group();
                 scene.add(topPivot);
 
                 const tip = new THREE.Mesh(new THREE.LatheGeometry([
                     new THREE.Vector2(0, 0), new THREE.Vector2(0.16, 0.14), new THREE.Vector2(0.32, 0.35), new THREE.Vector2(0.98, TIP_HEIGHT)
-                ], 32), red);
+                ], 32), tipMat);
                 tip.castShadow = true;
                 topPivot.add(tip);
 
-                const core = new THREE.Mesh(new THREE.CylinderGeometry(BODY_RADIUS, BODY_RADIUS, BODY_HEIGHT * 1.02, 6, 1, false), hex);
+                const core = new THREE.Mesh(new THREE.CylinderGeometry(BODY_RADIUS, BODY_RADIUS, BODY_HEIGHT * 1.02, 6, 1, false), coreMat);
                 core.position.y = TIP_HEIGHT + BODY_HEIGHT / 2;
                 core.castShadow = true;
                 topPivot.add(core);
@@ -518,7 +519,7 @@
 
                 blurMesh = new THREE.Mesh(
                     new THREE.CylinderGeometry(BODY_RADIUS * 1.005, BODY_RADIUS * 1.005, BODY_HEIGHT, 36, 1, true),
-                    new THREE.MeshStandardMaterial({ map: createBlurTexture(), transparent: true, opacity: 0, depthWrite: false, roughness: 0.45 })
+                    new THREE.MeshStandardMaterial({ transparent: true, opacity: 0, depthWrite: false, roughness: 0.45 })
                 );
                 blurMesh.position.y = TIP_HEIGHT + BODY_HEIGHT / 2;
                 blurMesh.visible = false;
@@ -527,7 +528,7 @@
                 const handle = new THREE.Mesh(new THREE.LatheGeometry([
                     new THREE.Vector2(0.98, 0), new THREE.Vector2(0.85, 0.25), new THREE.Vector2(0.52, 0.48), new THREE.Vector2(0.24, 0.72),
                     new THREE.Vector2(0.18, 1.25), new THREE.Vector2(0.21, 1.58), new THREE.Vector2(0.13, 1.72), new THREE.Vector2(0, HANDLE_HEIGHT)
-                ], 32), red);
+                ], 32), handleMat);
                 handle.position.y = TIP_HEIGHT + BODY_HEIGHT;
                 handle.castShadow = true;
                 topPivot.add(handle);
@@ -550,7 +551,7 @@
         function render2D() {
             if (!fallbackCtx) return;
             const w = fallbackCanvas.width, h = fallbackCanvas.height, ctx = fallbackCtx;
-            ctx.fillStyle = '#9c7838'; ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = currentTheme().bg; ctx.fillRect(0, 0, w, h);
             const spinning = sim.phase !== 'lying';
             const cx = (freeArea.l + (w - freeArea.r)) / 2 + (spinning ? sim.posX * 45 : 0);
             const cy = (freeArea.t + (h - freeArea.b)) / 2 + (spinning ? sim.posZ * 45 : 0);
@@ -579,8 +580,9 @@
             const faces = getActiveFaces();
             for (let i = 0; i < 6; i++) {
                 const vs = winner === null ? 'normal' : (i === winner ? 'winner' : 'dimmed');
-                faceMaterials[i].map = createFaceTexture(faces[i].code, vs, faceColor(i));
-                faceMaterials[i].needsUpdate = true;
+                const customBg = game.mode === 'custom' ? faceColor(i) : null;
+                faceMaterials[i].map = createFaceTexture(faces[i].code, vs, customBg);
+                BaczekThemes.styleFaceMaterial(faceMaterials[i], currentTheme(), customBg);
             }
         }
 
@@ -711,6 +713,7 @@
 
             if (game.phase !== 'playing' || !roller) {
                 game.last = { name: '', code, msg: 'Rzut próbny' };
+                celebrate(false);
                 showSplash('Wypadło', code, 'Rzut próbny – gra jeszcze się nie zaczęła', 3000);
                 broadcast({ t: 'result', code, name: '', msg: 'Rzut próbny' });
                 broadcastState();
@@ -748,6 +751,7 @@
 
             game.last = { name: roller.name, code, msg };
             broadcast({ t: 'result', code, name: roller.name, pid: roller.pid, msg });
+            celebrate(face.action === 'take_all' || game.phase === 'over');
 
             if (game.phase === 'over') {
                 saveGame();
@@ -935,6 +939,7 @@
                 t: 'state',
                 phase: game.phase,
                 mode: game.mode,
+                theme: currentTheme().id,
                 pot: game.pot,
                 current: game.current,
                 spinning: sim.phase !== 'lying',
@@ -1177,6 +1182,13 @@
             if (n) { showSplash('Teraz kręci', n.name, '', 1600); sendTo(n.pid, { t: 'yourturn' }); }
             saveGame(); render(); broadcastState();
         });
+        $('btn-theme').addEventListener('click', () => {
+            const ids = ['auto'].concat(BaczekThemes.THEMES.map((t) => t.id));
+            game.theme = ids[(ids.indexOf(game.theme) + 1) % ids.length];
+            applyTheme(true);
+            saveGame(); render(); broadcastState();
+            audio.clack(0.5);
+        });
         $('btn-sound').addEventListener('click', () => {
             game.sound = !game.sound;
             if (!game.sound) audio.stopSpin(); else audio.clack(0.5);
@@ -1278,6 +1290,7 @@
             }
 
             updateCameraTarget();
+            if (fx) { try { fx.update(dt, camCur.look); } catch (e) { fx = null; } }
             if (useWebGL && renderer) {
                 try {
                     const k = 1 - Math.exp(-5 * dt);
@@ -1304,6 +1317,7 @@
             if (!useWebGL) init2D();
             sim.spinAngle = -2 * Math.PI / 3;
             sim.targetFaceIndex = 0;
+            applyTheme(false);
             refreshTextures(0);
             applyTransform();
             onResize();
